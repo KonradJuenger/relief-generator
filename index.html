@@ -69,21 +69,26 @@
       <aside aria-label="Model settings">
         <div class="inspector">
           <section>
-            <h2><label for="photo-style">1. Create a depth map</label></h2>
-            <select id="photo-style">
-              <option value="raw">Same as photo</option>
-              <option value="compressed" selected>Depth by object</option>
-              <option value="isolated">Isolated and refined</option>
-            </select>
-            <div class="prompt-actions">
-              <button data-prompt="depth">Copy prompt</button
-              ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+            <div class="prompt-head">
+              <h2>1. Depth map</h2>
+              <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
                 >Open Gemini ↗</a
               >
             </div>
+            <div class="prompt-actions depth-prompts" role="group" aria-label="Copy a depth prompt">
+              <button data-prompt="raw" aria-label="Copy photo prompt">
+                <i data-lucide="copy"></i><b>As shot</b><small>Full scene</small>
+              </button>
+              <button data-prompt="compressed" aria-label="Copy per-object prompt">
+                <i data-lucide="copy"></i><b>Per object</b><small>Local shape</small>
+              </button>
+              <button data-prompt="isolated" aria-label="Copy isolated subject prompt">
+                <i data-lucide="copy"></i><b>Isolated</b><small>Refined edges</small>
+              </button>
+            </div>
             <textarea id="prompt-fallback" readonly aria-label="Prompt to copy" hidden></textarea>
             <p class="prompt-feedback" id="prompt-feedback" role="status">
-              Send the English prompt and your photo to Gemini. Load the greyscale image here.
+              Tap a style to copy its English prompt. Send it to Gemini with your photo.
             </p>
             <div class="map-row" data-kind="depth">
               <button class="map-input" id="load-depth" title="Choose a depth map">
@@ -311,9 +316,9 @@
       </header>
       <h3>Two images for separate objects</h3>
       <p>
-        Copy the first English prompt and send it to Gemini with your photo. Then use the mask prompt
-        with both the photo and the finished depth map. Each touching object needs a different solid
-        color on a black background. Check alignment in the Mask tab.
+        Tap one of the three styles to copy its English prompt and send it to Gemini with your photo.
+        Then use the mask prompt with both the photo and the finished depth map. Each touching object
+        needs a different solid color on a black background. Check alignment in the Mask tab.
       </p>
       <h3>Curvature from mask</h3>
       <p>

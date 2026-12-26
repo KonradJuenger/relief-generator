@@ -12,10 +12,20 @@ const de = {
   'Front view': 'Von vorn',
   'Custom view': 'Frei gedreht',
   'Building preview…': 'Vorschau wird erstellt…',
-  '1. Create a depth map': '1. Tiefenkarte erstellen',
-  'Same as photo': 'Wie im Foto',
-  'Isolated and refined': 'Freigestellt und verfeinert',
-  'Copy prompt': 'Prompt kopieren',
+  '1. Depth map': '1. Tiefenkarte',
+  'Copy a depth prompt': 'Tiefenprompt kopieren',
+  'Copy photo prompt': 'Prompt für Fototreue kopieren',
+  'Copy per-object prompt': 'Prompt für einzelne Objekte kopieren',
+  'Copy isolated subject prompt': 'Prompt zum Freistellen kopieren',
+  'As shot': 'Wie Foto',
+  'Full scene': 'Ganze Szene',
+  'Per object': 'Pro Objekt',
+  'Local shape': 'Wölbung',
+  Isolated: 'Freigestellt',
+  'Refined edges': 'Klare Kanten',
+  'Tap a style to copy its English prompt. Send it to Gemini with your photo.':
+    'Tippe auf einen Stil, um den englischen Prompt zu kopieren. Sende ihn mit dem Foto an Gemini.',
+  'Copied. Send to Gemini with your photo.': 'Kopiert. Mit dem Foto an Gemini senden.',
   'Open Gemini ↗': 'Gemini öffnen ↗',
   'Load depth map': 'Tiefenkarte laden',
   'Add image': 'Bild auswählen',
@@ -120,9 +130,6 @@ const de = {
   'Could not save STL.': 'STL konnte nicht gespeichert werden.',
   'Cylinder and sphere': 'Zylinder und Kugel',
   Mask: 'Maske',
-  'Depth by object': 'Tiefe pro Objekt',
-  'Send the English prompt and your photo to Gemini. Load the greyscale image here.':
-    'Schicke Gemini den englischen Prompt mit dem Foto. Lade hier das Graustufenbild.',
   '2. Separate objects': '2. Objekte trennen',
   'Send the photo and depth map with the mask prompt. Load the colored PNG here.':
     'Schicke Gemini Foto und Tiefenkarte mit dem Maskenprompt. Lade hier die farbige PNG.',
@@ -135,8 +142,8 @@ const de = {
   '3. Set stamp size': '3. Stempel',
   'Compare 6 mm with 2 mm. Keep spacing at zero.': 'Vergleiche 6 mm mit 2 mm bei 0 % Staffelung.',
   'Two images for separate objects': 'Zwei Bilder für getrennte Objekte',
-  'Copy the first English prompt and send it to Gemini with your photo. Then use the mask prompt with both the photo and the finished depth map. Each touching object needs a different solid color on a black background. Check alignment in the Mask tab.':
-    'Schicke Gemini den ersten englischen Prompt mit dem Foto. Verwende dann den Maskenprompt mit dem Foto und der fertigen Tiefenkarte. Benachbarte Objekte brauchen verschiedene Vollfarben auf schwarzem Hintergrund. Prüfe unter „Maske“, ob die Konturen zur Tiefenkarte passen.',
+  'Tap one of the three styles to copy its English prompt and send it to Gemini with your photo. Then use the mask prompt with both the photo and the finished depth map. Each touching object needs a different solid color on a black background. Check alignment in the Mask tab.':
+    'Tippe auf einen der drei Stile und sende Gemini den kopierten englischen Prompt mit dem Foto. Verwende dann den Maskenprompt mit dem Foto und der fertigen Tiefenkarte. Benachbarte Objekte brauchen verschiedene Vollfarben auf schwarzem Hintergrund. Prüfe unter „Maske“, ob die Konturen zur Tiefenkarte passen.',
   'At 0% each object uses its own dark-to-light range. At 100% its outline determines the curvature, even on a flat depth map. A partly hidden object may look too narrow. Reduce this setting to preserve details such as facial features.':
     'Bei 0 % nutzt jedes Objekt seinen eigenen Grauwertbereich. Bei 100 % gibt der Umriss die Wölbung vor, auch bei einer flachen Tiefenkarte. Teilweise verdeckte Objekte können zu schmal wirken. Für Gesichtsdetails hilft ein niedriger Wert.',
   'At 0% all objects share a base. Increasing this value lifts lighter objects and leaves less height for curvature. Use the cylinder and sphere example to compare 6 mm and 2 mm on the same plane.':

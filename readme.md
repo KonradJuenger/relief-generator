@@ -14,7 +14,7 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 
 Die Oberfläche startet auf Deutsch. Oben kannst du zu Englisch wechseln. Die Prompts für Gemini bleiben in beiden Sprachen auf Englisch.
 
-1. Wähle **Tiefe pro Objekt** und **Prompt kopieren**. Sende den Prompt mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**.
+1. Tippe auf **Wie Foto** für die ganze Szene, **Pro Objekt** für runde Einzelformen oder **Freigestellt** für ein Motiv mit vereinfachten Konturen. Jede Taste kopiert ihren englischen Prompt direkt. Sende den Prompt mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**.
 2. Wähle **Maskenprompt kopieren**. Schicke Gemini das Originalfoto und die fertige Tiefenkarte mit diesem Prompt. Lade die farbige PNG als **Objektmaske (Clownpass)**. Prüfe, ob die Konturen unter **Tiefe** und **Maske** übereinstimmen.
 3. Stelle **Wölbung aus Maske** bei runden Gegenständen zuerst auf 80–100 %. Für Gesichter oder feine Details hilft ein niedriger Wert. Bei **Tiefenstaffelung** liegen mit 0 % alle Objekte auf derselben Ebene. Erhöhe den Wert, um hellere Objekte anzuheben.
 4. Lege die Maße und die **Reliefhöhe** fest. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
@@ -23,14 +23,30 @@ Unter **Beispiele → Zylinder und Kugel** kannst du 6 mm mit 2 mm vergleichen. 
 
 ![Gemessene Querschnitte der STL-Dateien bei 6 und 2 mm Reliefhöhe](docs/profiles.png)
 
-### Gemini · Tiefenkarte
+### Gemini · Wie Foto
+
+```text
+Use my attached photograph as the exact reference for a single opaque greyscale depth PNG of the entire scene, including the background. Match its canvas, crop, perspective, pose, expression, asymmetry and visible contours pixel for pixel. Preserve the actual spacing and order of all visible surfaces with one linear depth scale, nearer lighter and farther darker. Retain the depth change along tilted objects, natural curvature across their width and sharp occlusion boundaries. Each pixel represents the first visible surface. Do not invent hidden geometry, paint edge outlines, force every rim to black or normalize objects separately.
+
+I may later use a registered object-ID mask to remap the depth locally. Keep all silhouettes and intersections in place. Leave flattening, depth spacing, mirroring and the backing plate to the editor. Ignore lighting, pigment, textures, shadows and highlights. Return only the depth PNG, without the mask, a relief rendering, labels or borders.
+```
+
+### Gemini · Pro Objekt
 
 ```text
 Use my attached photo to produce ONE opaque greyscale depth PNG of the main subject with every overlapping part. Keep the original framing, crop, aspect ratio, perspective, identity, pose, silhouettes and left-right orientation. Set the unrelated background to pure black.
 
-Model the visible surface of EACH object separately. Use the available grey range inside each object for its volume, from a very dark outer rim up to a bright crest. Comparable objects should have comparable depth ranges. Keep subtle differences in overall brightness where they help identify depth order. I will remap each object separately in software.
+Model the visible surface of EACH object separately. Use the available grey range inside each object for its volume, from a very dark outer rim up to a bright crest. Comparable objects should have comparable depth ranges. Keep subtle differences in overall brightness where they help identify depth order. A separate object-ID mask will let my editor remap the grey range of each visible object, fit curved profiles and set the depth spacing. Leave those operations to the editor.
 
-For a sphere or the transverse section of a cylindrical form, vary height as a semicircle. The edge rises steeply, then the slope continuously decreases to horizontal at the center. Halfway from the center to the rim, height is about 87% of the peak. At 90% of the radius it is about 44%. Preserve the centerline of each tube, the direction of its tilt and all true overlaps. Stop the hidden surface where it is occluded. Do not draw black outlines between objects or create flat tops, raised shelves or bevels. Ignore lighting, shadows, color, reflections and texture. Output only the depth map without labels or shading.
+For a sphere or the transverse section of a cylindrical form, vary height as a semicircle. The edge rises steeply, then the slope continuously decreases to horizontal at the center. Halfway from the center to the rim, height is about 87% of the peak. At 90% of the radius it is about 44%. Preserve the centerline of each tube, the direction of its tilt and all true overlaps. Stop the hidden surface where it is occluded. Do not draw black outlines between objects or create flat tops, raised shelves or bevels. Ignore lighting, shadows, color, reflections and texture. Return only the depth map, without a mask, relief rendering, labels or shading.
+```
+
+### Gemini · Freigestellt
+
+```text
+Create one opaque greyscale depth PNG of the main subject in my attached photo. Isolate that exact subject and its visible parts on pure black, retaining the original position, canvas, perspective, proportions, pose, asymmetries and expression. Keep a person recognizable. Refine ragged contours and simplify tiny surface texture, while preserving distinctive features, folds and the shape of the silhouette.
+
+Model broad, continuous volumes. Keep meaningful detail inside each visible part using smooth depth gradients, light for raised areas and dark for recesses. Keep a face continuous across the forehead, cheeks, eyelids and nose. Preserve the true visible boundaries between separate objects. I will provide the editor with a matching color mask and control each object's height and curvature there. Do not inflate each feature into a separate bump, add separation grooves, dark outlines, steps, bevels or a backing plate. Do not recenter, mirror, beautify or invent hidden parts. Exclude lighting, shadows, color and reflections. Return only the greyscale map without the mask, text or a rendered preview.
 ```
 
 ### Gemini · Objektmaske
@@ -41,7 +57,7 @@ Image 1 is my original photo. Image 2 is my accepted depth map. Return one opaqu
 
 ## Make a relief
 
-Select **EN** for English controls. All prompts are in English. Choose **Depth by object** (the default) to capture local shape on a black background, **Same as photo** for the entire scene, or **Isolated and refined** for simplified detail. Click **Copy prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. The style selector only changes the prompt.
+Select **EN** for English controls. All prompts are in English. The three buttons copy a prompt in one tap. Use **As shot** for the full scene and original depth relationships, **Per object** for rounded forms with a separate clown pass, or **Isolated** for a refined subject on black. Send the copied prompt and your photograph to Gemini. Load the resulting greyscale PNG in the editor. The buttons leave the current mesh unchanged.
 
 **Relief height** scales camera-axis depth. With a linear depth map alone, every positive surface height above the backing equals the grey value from 0 to 1 multiplied by the chosen height. Reducing the height scales both local curvature and gaps. The stamp fills the space down to the backing. It cannot represent undercuts or hidden surfaces.
 

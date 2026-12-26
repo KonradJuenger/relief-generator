@@ -722,14 +722,10 @@ dialog p {
 .advanced .number {
   width: 90px;
 }
-#photo-style {
-  display: block;
-  width: 100%;
-  margin: 5px 0 8px;
-  padding: 7px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
+.prompt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
 }
 .prompt-actions {
   display: flex;
@@ -743,9 +739,44 @@ dialog p {
   padding: 6px 9px;
   font-size: 12px;
 }
-.prompt-actions a {
+.prompt-actions a,
+.prompt-head a {
   color: #505050;
   font-size: 12px;
+}
+.depth-prompts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.depth-prompts button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 1px;
+}
+.depth-prompts b {
+  font-weight: 600;
+}
+.depth-prompts small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.depth-prompts svg.lucide {
+  width: 14px;
+  height: 14px;
+  margin-bottom: 3px;
+}
+.depth-prompts [data-prompt='compressed'] {
+  background-color: #efefef;
+}
+.depth-prompts button.copied,
+.depth-prompts button.copied:hover {
+  background: #373737;
+  color: white;
+}
+.depth-prompts .copied small {
+  color: #eee;
 }
 .prompt-feedback {
   font-size: 12px;

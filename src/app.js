@@ -5,6 +5,7 @@ import profileMask from './assets/profiles-mask.png';
 import cylinderDepth from './assets/cylinders.png';
 import {
   createIcons,
+  Copy,
   Mountain,
   CircleHelp,
   Box,
@@ -24,6 +25,7 @@ import exampleDepth from './assets/cameo-depth.png';
 import { prompts } from './prompts.js';
 
 const icons = {
+  Copy,
   Mountain,
   CircleHelp,
   Box,
@@ -42,8 +44,7 @@ const all = (selector) => [...document.querySelectorAll(selector)];
 setupLanguage($('language'), () => {
   $('prompt-fallback').hidden = true;
   $('prompt-feedback').textContent = t(promptHint);
-  for (const [kind, label] of Object.entries(promptLabels))
-    document.querySelector('[data-prompt="' + kind + '"]').textContent = t(label);
+  resetPrompts();
   refresh();
   if (metrics && mesh) showMetrics();
   if (lastStatus) status(...lastStatus);
@@ -472,28 +473,35 @@ for (const id of ['profile', 'stagger'])
     refresh();
     compute();
   };
-const promptHint = 'Send the English prompt and your photo to Gemini. Load the greyscale image here.';
-$('photo-style').onchange = () => {
-  $('prompt-feedback').textContent = t(promptHint);
-  $('prompt-fallback').hidden = true;
-};
-const promptLabels = { depth: 'Copy prompt', object: 'Copy mask prompt', normal: 'Copy normal prompt' };
+const promptHint = 'Tap a style to copy its English prompt. Send it to Gemini with your photo.';
+const promptLabels = { object: 'Copy mask prompt', normal: 'Copy normal prompt' };
+let copyTimer;
+function resetPrompts() {
+  clearTimeout(copyTimer);
+  for (const button of all('[data-prompt]')) {
+    button.classList.remove('copied');
+    const label = promptLabels[button.dataset.prompt];
+    if (label) button.textContent = t(label);
+  }
+}
 for (const button of all('[data-prompt]')) {
-  const label = promptLabels[button.dataset.prompt];
-  let reset;
   button.onclick = async () => {
     const kind = button.dataset.prompt;
-    const prompt = prompts[kind === 'depth' ? $('photo-style').value : kind];
+    const prompt = prompts[kind];
+    resetPrompts();
     const fallback = $('prompt-fallback');
     fallback.hidden = true;
     try {
       await navigator.clipboard.writeText(prompt);
-      button.textContent = t('Copied');
-      $('prompt-feedback').textContent = t(promptHint);
-      clearTimeout(reset);
-      reset = setTimeout(() => {
-        button.textContent = t(label);
-      }, 1500);
+      if (promptLabels[kind]) button.textContent = t('Copied');
+      else button.classList.add('copied');
+      $('prompt-feedback').textContent = promptLabels[kind]
+        ? t(promptHint)
+        : button.querySelector('b').textContent + ' · ' + t('Copied. Send to Gemini with your photo.');
+      copyTimer = setTimeout(() => {
+        resetPrompts();
+        $('prompt-feedback').textContent = t(promptHint);
+      }, 2600);
     } catch {
       button.closest('.prompt-actions').after(fallback);
       fallback.value = prompt;
