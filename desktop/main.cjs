@@ -25,7 +25,7 @@ function openWindow() {
     minWidth: 820,
     minHeight: 610,
     title: 'Relief editor',
-    backgroundColor: '#f6f6f4',
+    backgroundColor: '#fafafa',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true },
   });

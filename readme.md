@@ -12,7 +12,7 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 
 ## Make a relief
 
-Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** (the default) to ask Gemini to bring the objects closer in depth, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. This selector changes the prompt. The imported depth PNG supplies the shape.
+Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** (the default) to ask Gemini to fit the objects into a shared shallow height band while keeping shape within each object, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. This selector changes the prompt. The imported depth PNG supplies the shape.
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
 2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.

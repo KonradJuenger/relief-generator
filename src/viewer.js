@@ -6,8 +6,8 @@ function floorGrid(size) {
     colors = [],
     half = 36,
     step = size / 13;
-  const background = new THREE.Color('#eaeae7'),
-    ink = new THREE.Color('#c6c7c2');
+  const background = new THREE.Color('#f1f1f1'),
+    ink = new THREE.Color('#cccccc');
   const color = new THREE.Color();
   function point(x, y) {
     pos.push(x * step, y * step, -0.07);
@@ -53,7 +53,7 @@ function surfaceColors(mesh) {
         occlusion += horizon / Math.hypot(1, horizon);
       }
       const tone = 0.79 - 0.095 * occlusion;
-      colors.set([tone, tone, tone * 0.985], 3 * i);
+      colors.set([tone, tone, tone], 3 * i);
     }
   colors.fill(0.65, w * h * 3);
   return colors;
@@ -75,10 +75,10 @@ export class Viewer {
     this.controls.zoomSpeed = 1.15;
     this.controls.addEventListener('change', () => this.draw());
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const key = new THREE.DirectionalLight(0xfffcf6, 2.55);
+    const key = new THREE.DirectionalLight(0xffffff, 2.55);
     key.position.set(-1.4, -0.75, 1.05);
     this.scene.add(key);
-    const fill = new THREE.DirectionalLight(0xf7faff, 0.26);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.26);
     fill.position.set(1, 1, 1);
     this.scene.add(fill);
     this.material = new THREE.MeshStandardMaterial({
