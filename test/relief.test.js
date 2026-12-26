@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRelief, binarySTL } from '../src/relief.js';
 import { cylinderMap, cylinderSurface, cylinders } from '../scripts/cylinders.mjs';
+import { remapObjects } from '../src/objects.js';
 
 const settings = {
   width: 20,
@@ -59,29 +60,78 @@ test('cylinder fixture has circular sections, inclined axes and planar end caps'
   assert.ok(Math.abs(tilted(10 * Math.cos(Math.PI / 6), 0) - 15) < 1e-8);
 });
 
-test('object compression narrows layer gaps while keeping local relief and the backing', () => {
-  const image = { width: 7, height: 1, channels: 1, data: [0, 0.1, 0.15, 0.2, 0.8, 0.85, 0.9] };
-  const object = {
-    width: 7,
-    height: 1,
-    channels: 3,
-    data: [0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
-  };
-  const options = { ...settings, width: 24, height: 4, resolution: 7, depth: 5 };
-  const original = buildRelief({ depth: image }, options);
-  const unchanged = buildRelief({ depth: image, object }, { ...options, compression: 0 });
-  assert.deepEqual(original.positions, unchanged.positions);
-  const compressed = buildRelief({ depth: image, object }, { ...options, compression: 1 });
-  assert.equal(z(compressed, 0, 0), options.base);
-  assert.ok(compressed.peak <= options.base + options.depth);
-  const gap = (mesh) => z(mesh, 5, 0) - z(mesh, 2, 0);
-  assert.ok(gap(compressed) > 0 && gap(compressed) < gap(original) / 2);
-  assert.ok(z(compressed, 3, 0) - z(compressed, 1, 0) > z(original, 3, 0) - z(original, 1, 0));
-  const withNormals = buildRelief(
-    { depth: image, object, normal: normal(1, 0) },
-    { ...options, compression: 1 },
-  );
+test('clown pass separates touching objects and remaps each connected grey band independently', () => {
+  const width = 61,
+    height = 21;
+  const image = { width, height, channels: 1, data: new Float32Array(width * height) };
+  const object = { width, height, channels: 3, data: new Float32Array(3 * width * height) };
+  for (let y = 1; y < 20; y++)
+    for (let x = 2; x < 59; x++) {
+      const i = y * width + x;
+      const region = Math.floor((x - 2) / 19);
+      object.data[3 * i + (region % 2)] = 1;
+      image.data[i] = 0.1 + 0.3 * region + (1 - Math.abs(y - 10) / 9) * 0.2;
+    }
+  const options = { ...settings, width: 60, height: 20, resolution: 61, depth: 5, profile: 0 };
+  const same = buildRelief({ depth: image, object }, options);
+  const spaced = buildRelief({ depth: image, object }, { ...options, stagger: 0.4 });
+  for (const [x, offset] of [
+    [11, 0],
+    [30, 1],
+    [49, 2],
+  ]) {
+    assert.ok(Math.abs(z(same, x, 10) - 7) < 0.06);
+    assert.ok(Math.abs(z(same, x, 1) - 2) < 0.06);
+    assert.ok(Math.abs(z(spaced, x, 10) - (5 + offset)) < 0.06);
+    assert.ok(Math.abs(z(spaced, x, 1) - (2 + offset)) < 0.06);
+  }
+  const withNormals = buildRelief({ depth: image, object, normal: normal(1, 0) }, options);
   assert.equal(z(withNormals, 0, 0), options.base);
+  assert.ok(withNormals.peak <= options.base + options.depth);
+});
+
+test('a masked sphere and parallel cylinder retain elliptical sections even on a flat map', () => {
+  const width = 421,
+    height = 181;
+  const image = { width, height, channels: 1, data: new Float32Array(width * height).fill(0.7) };
+  const object = { width, height, channels: 3, data: new Float32Array(3 * width * height) };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (x >= 20 && x <= 230 && Math.abs(y - 90) <= 60) object.data[i * 3] = 1;
+      if ((x - 330) ** 2 + (y - 90) ** 2 <= 3600) object.data[i * 3 + 1] = 1;
+    }
+  for (const amount of [6, 2]) {
+    const options = { ...settings, width: 42, height: 18, resolution: 421, depth: amount, profile: 1 };
+    const mesh = buildRelief({ depth: image, object }, options);
+    const value = (x, dy) => (z(mesh, x, 90 + dy) - options.base) / amount;
+    assert.equal(z(mesh, 0, 0), options.base);
+    for (const x of [20, 100, 230, 330]) {
+      assert.equal(value(x, 0), 1);
+      assert.equal(value(x, 60), 0);
+      assert.ok(Math.abs(value(x, 30) - Math.sqrt(0.75)) < 0.015);
+      assert.ok(Math.abs(value(x, 54) - Math.sqrt(0.19)) < 0.05);
+      assert.ok(value(x, 58) - value(x, 60) > 10 * (value(x, 0) - value(x, 2)));
+    }
+  }
+});
+
+test('irregular masks use the visible boundary and keep holes and stray pixels at zero', () => {
+  const width = 41,
+    height = 41;
+  const colors = new Uint8Array(width * height);
+  const input = new Float32Array(colors.length).fill(0.9);
+  const at = (x, y) => x + y * width;
+  for (let y = 2; y <= 38; y++)
+    for (let x = 2; x <= 38; x++) if (x < 15 || x > 25 || y < 15 || y > 25) colors[at(x, y)] = 1;
+  colors[at(20, 20)] = 2;
+  const { heights } = remapObjects(input, colors, width, height, 1, 0.4);
+  assert.equal(heights[at(20, 20)], 0);
+  assert.equal(heights[at(19, 20)], 0);
+  assert.equal(heights[at(14, 20)], 0);
+  assert.equal(heights[at(2, 20)], 0);
+  assert.ok(heights[at(8, 20)] > heights[at(4, 20)]);
+  assert.equal(heights[at(8, 20)], heights[at(32, 20)]);
 });
 
 test('stamp mirroring reverses the reconstructed surface independently of polarity', () => {

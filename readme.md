@@ -1,6 +1,6 @@
 # Relief editor
 
-The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced settings accept an object map and a tangent-space normal map.
+The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Load a clown pass to shape individual objects. Advanced settings also accept a tangent-space normal map.
 
 ![Portrait stamp in the editor](docs/workspace.png)
 
@@ -12,29 +12,36 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 
 ## Schnellstart auf Deutsch
 
-Oberfläche und Prompts sind standardmäßig auf Deutsch. Oben kannst du zu Englisch wechseln. Die Auswahl bleibt auf dem Gerät gespeichert, sofern der Browser dies erlaubt.
+Die Oberfläche startet auf Deutsch. Oben kannst du zu Englisch wechseln. Die Prompts für Gemini bleiben in beiden Sprachen auf Englisch.
 
-1. Wähle **Flaches Relief · Kameratiefe** und **Prompt kopieren**. Sende den Prompt zusammen mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**. Hast du bereits eine Karte, kannst du direkt damit anfangen.
-2. Stelle die Maße ein. **Reliefhöhe** skaliert alle Tiefen über der Grundplatte gemeinsam. Unter **Beispiele → Gekreuzte Zylinder** kannst du 20 mm mit 2 mm vergleichen.
-3. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
+1. Wähle **Tiefe pro Objekt** und **Prompt kopieren**. Sende den Prompt mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**.
+2. Wähle **Maskenprompt kopieren**. Schicke Gemini das Originalfoto und die fertige Tiefenkarte mit diesem Prompt. Lade die farbige PNG als **Objektmaske (Clownpass)**. Prüfe, ob die Konturen unter **Tiefe** und **Maske** übereinstimmen.
+3. Stelle **Wölbung aus Maske** bei runden Gegenständen zuerst auf 80–100 %. Für Gesichter oder feine Details hilft ein niedriger Wert. Bei **Tiefenstaffelung** liegen mit 0 % alle Objekte auf derselben Ebene. Erhöhe den Wert, um hellere Objekte anzuheben.
+4. Lege die Maße und die **Reliefhöhe** fest. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
 
-![Vier gekreuzte Zylinder, auf ein Zehntel der Tiefe gestaucht und als Stempel](docs/cylinders.png)
+Unter **Beispiele → Zylinder und Kugel** kannst du 6 mm mit 2 mm vergleichen. Die beiden Objekte haben unterschiedliche Grauwerte in der Eingabekarte. Die Maske trennt sie, sodass beide denselben Höhenbereich nutzen.
 
-Eine Tiefenkarte reicht aus. Die Objektmaske und die Normalenkarte sind unter **Erweitert** optional. Eine Farbmaske allein enthält keine Information zur Wölbung. Ist eine Fläche in der Tiefenkarte einfarbig, bleibt sie beim Skalieren eben.
+![Gemessene Querschnitte der STL-Dateien bei 6 und 2 mm Reliefhöhe](docs/profiles.png)
 
-### Standardprompt für Nano Banana
+### Gemini · Tiefenkarte
 
 ```text
-Erzeuge aus meinem Foto eine einzige deckende Tiefenkarte in Graustufen als PNG. Erfasse das Hauptmotiv mit allen einander überlagernden Teilen. Behalte Bildgröße, Ausschnitt, Perspektive, Identität, Pose, Umrisse und Seitenorientierung exakt bei. Setze den übrigen Hintergrund auf reines Schwarz.
+Use my attached photo to produce ONE opaque greyscale depth PNG of the main subject with every overlapping part. Keep the original framing, crop, aspect ratio, perspective, identity, pose, silhouettes and left-right orientation. Set the unrelated background to pure black.
 
-Rekonstruiere gedanklich zuerst die räumliche Form. Erfasse an jedem Bildpunkt die erste von der Kamera aus sichtbare Oberfläche. Kodiere die Tiefe entlang der Kameraachse mit einer einzigen linearen Skala für das ganze Motiv. Der nächste Punkt ist weiß, der entfernteste sichtbare Teil des Motivs dunkelgrau. Nutze den vollen Tiefenumfang. Die Höhe reduziere ich später in der Software.
+Model the visible surface of EACH object separately. Use the available grey range inside each object for its volume, from a very dark outer rim up to a bright crest. Comparable objects should have comparable depth ranges. Keep subtle differences in overall brightness where they help identify depth order. I will remap each object separately in software.
 
-Erhalte den stetigen Tiefenverlauf entlang schräg liegender Körper. Quer zu einem runden Rohr folgt die Tiefe einem Kreisbogen. Vom Scheitel zu beiden Rändern nimmt die Neigung kontinuierlich zu. Erhalte die genaue Kante, an der ein näherer Körper einen anderen verdeckt. Vermeide flache Plateaus, einfarbige Höhenstufen, Konturlinien, weichgezeichnete Ränder und erfundene Fasen. Ignoriere Materialfarben, Reflexe, Licht, Texturen und Schatten. Gib ausschließlich die Tiefenkarte ohne Schattierung, Beschriftung oder Reliefansicht aus.
+For a sphere or the transverse section of a cylindrical form, vary height as a semicircle. The edge rises steeply, then the slope continuously decreases to horizontal at the center. Halfway from the center to the rim, height is about 87% of the peak. At 90% of the radius it is about 44%. Preserve the centerline of each tube, the direction of its tilt and all true overlaps. Stop the hidden surface where it is occluded. Do not draw black outlines between objects or create flat tops, raised shelves or bevels. Ignore lighting, shadows, color, reflections and texture. Output only the depth map without labels or shading.
+```
+
+### Gemini · Objektmaske
+
+```text
+Image 1 is my original photo. Image 2 is my accepted depth map. Return one opaque RGB object-ID PNG with the exact canvas, crop, orientation and pixel alignment of Image 2. Use solid pure black (#000000) for the background. Separate individual objects even when they are the same kind or at the same depth. Touching objects must have different colors. Reuse colors only for objects that do not touch. Choose from #FF0000, #00FF00, #0000FF, #FFFF00, #FF00FF, #00FFFF or #FFFFFF. Give each overlapping tube its own color and keep the container separate. Keep a face and its features together. Give an overlapping foreground hand a separate color when it forms a distinct depth layer. Keep each occlusion boundary where it is. Use flat fills with hard edges, no gradients, text, shadows, transparency or outlines. Return only the map.
 ```
 
 ## Make a relief
 
-Select **EN** for English controls and prompts. Choose **Shallow relief · camera depth** (the default) to capture the subject with its full depth on a black background, **Same as photo** for the entire scene, or **Isolated and refined** for simplified detail. Click **Copy prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. The style selector only changes the prompt.
+Select **EN** for English controls. All prompts are in English. Choose **Depth by object** (the default) to capture local shape on a black background, **Same as photo** for the entire scene, or **Isolated and refined** for simplified detail. Click **Copy prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. The style selector only changes the prompt.
 
 **Relief height** scales camera-axis depth. With a linear depth map alone, every positive surface height above the backing equals the grey value from 0 to 1 multiplied by the chosen height. Reducing the height scales both local curvature and gaps. The stamp fills the space down to the backing. It cannot represent undercuts or hidden surfaces.
 
@@ -58,9 +65,17 @@ Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu o
 
 The 3D preview shows the printable tool. The Depth and Normal tabs show the original images. Press a small test in your own clay to judge the relief depth and how well the finest features release.
 
-## Using both maps
+## Shaping objects independently
 
-In **Advanced settings**, use **Copy mask prompt** with the original photo and accepted depth PNG. The resulting object map (clown pass) uses black for the background and one of seven solid palette colors per object. Touching objects need different colors. Reuse colors only for separate objects that can share compression settings. Load it as PNG and adjust **Scene compression**. At 0% the depth map keeps its original heights. Higher values move each layer into a shallower shared range while preserving variation inside it. The relief height still sets the physical limit. An aligned normal map can add small local changes within the object regions.
+Use **Copy mask prompt** with the original photo and accepted depth PNG. The object mask (clown pass) uses black for the background and one of seven solid palette colors per object. Touching objects need different colors. Disconnected regions of the same color are processed independently.
+
+- **Curvature from mask** blends the locally rescaled greys with an elliptical profile. At 0% each region spans its own 1st to 99th percentile range. At 100% its outline controls the shape. A region with almost no grey variation uses the mask profile as a fallback. Very thin fragments with no interior are ignored.
+- For a round section at normalized distance `r` from its center, height is proportional to `sqrt(1 - r²)`. This yields a steep rim and a horizontal crest. The editor fits near-elliptical masks and uses the short axis for horizontal and vertical rectangular tubes. For irregular outlines it estimates the section using distance from the visible edge. Occlusion can make objects appear narrower or create grooves.
+- **Depth spacing** starts at 0% on one common plane. Higher values reserve part of the available relief for lifting brighter regions according to the midpoint of their original grey range. Differences below 15% of the full grey scale produce proportionally smaller shifts. The mask itself gives no front-to-back ordering.
+
+Try **Examples → Cylinder and sphere** with [depth](src/assets/profiles-depth.png) and [mask](src/assets/profiles-mask.png). Regenerate both with `node scripts/profiles.mjs`. Remove the mask for direct depth scaling.
+
+### Optional normals
 
 Depth map height scales black through white into millimetres. The editor smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness and normal format are under Advanced settings.
 

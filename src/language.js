@@ -14,15 +14,11 @@ const de = {
   'Building preview…': 'Vorschau wird erstellt…',
   '1. Create a depth map': '1. Tiefenkarte erstellen',
   'Same as photo': 'Wie im Foto',
-  'Shallow relief · camera depth': 'Flaches Relief · Kameratiefe',
   'Isolated and refined': 'Freigestellt und verfeinert',
   'Copy prompt': 'Prompt kopieren',
   'Open Gemini ↗': 'Gemini öffnen ↗',
-  'Send the prompt and photo to Gemini. Load the resulting greyscale image below. One map is enough.':
-    'Schicke Gemini den Prompt mit deinem Foto. Lade das Graustufenbild hier. Eine Karte genügt.',
   'Load depth map': 'Tiefenkarte laden',
   'Add image': 'Bild auswählen',
-  '2. Set stamp size': '2. Stempel',
   'Match image ratio': 'Bildformat übernehmen',
   Width: 'Breite',
   Height: 'Höhe',
@@ -33,14 +29,8 @@ const de = {
   'Mirror for stamping': 'Für den Abdruck spiegeln',
   'Advanced settings': 'Erweitert',
   '· maps active': '· Zusatzkarten aktiv',
-  'Optional maps need the same crop. Send Gemini the original photo and the finished depth map.':
-    'Für jede Zusatzkarte braucht Gemini das Originalfoto und die fertige Tiefenkarte mit gleichem Bildausschnitt.',
-  'Bring objects closer in depth': 'Objekte in der Tiefe zusammenrücken',
-  'A color mask separates touching objects. Skip this step to scale all heights equally.':
-    'Eine Farbmaske trennt Objekte, die sich berühren. Lass sie weg, wenn alle Höhen gleich skaliert werden sollen.',
   'Copy mask prompt': 'Maskenprompt kopieren',
   'Object mask (clown pass)': 'Objektmaske (Clownpass)',
-  'Scene compression': 'Tiefenabstände verringern',
   'Add surface detail': 'Oberflächendetails ergänzen',
   'Use a normal map for fine slopes. Reduce its influence if the surface looks noisy.':
     'Eine Normalenkarte liefert feine Neigungen. Wirkt die Oberfläche unruhig, verringere ihren Einfluss.',
@@ -59,17 +49,7 @@ const de = {
   '2048 samples': '2048 Punkte',
   'Export STL': 'STL exportieren',
   'Map guide': 'Vom Foto zum Stempel',
-  'One depth map is enough': 'Eine Tiefenkarte genügt',
-  'Copy a prompt and send it to Gemini with your photo. Save the greyscale result, preferably as a PNG. If you already have a map, load it directly. The style menu only changes the prompt.':
-    'Kopiere den Prompt und schicke ihn mit deinem Foto an Gemini. Speichere das Graustufenbild möglichst als PNG. Eine vorhandene Tiefenkarte kannst du direkt laden. Die Stilauswahl ändert nur den Prompt.',
-  'Scale along the camera axis': 'Entlang der Kameraachse skalieren',
-  'Black meets the base. White reaches the chosen relief height. Halving that value halves every height above the base while keeping the outline and overlaps in place. Flat areas in the image stay flat.':
-    'Schwarz liegt auf der Grundplatte. Weiß erreicht die eingestellte Reliefhöhe. Halbierst du diesen Wert, halbierst du alle Höhen über der Platte. Umrisse und Überlappungen bleiben an ihrem Platz. Flache Bereiche bleiben flach.',
-  'Try Crossed cylinders under Examples. Compare 20 mm and 2 mm from the front. The stamp fills everything under the visible surface down to the base.':
-    'Wähle unter „Beispiele“ die gekreuzten Zylinder. Vergleiche 20 mm und 2 mm in der Ansicht „Von vorn“. Der Stempel füllt den Raum unter der sichtbaren Oberfläche bis zur Grundplatte aus.',
   'Optional maps': 'Zusatzkarten',
-  'Use a PNG mask with a black background and distinct solid colors for touching objects. Scene compression adjusts the spacing between color groups. A normal map adds local detail with a mask or blends with the depth map without one. A normal map alone estimates the shape from slopes.':
-    'In der PNG-Maske ist der Hintergrund schwarz. Benachbarte Objekte brauchen verschiedene Vollfarben. Du kannst den Tiefenabstand zwischen Farbgruppen verringern. Mit Maske ergänzt eine Normalenkarte lokale Details, ohne Maske mischt sie sich mit der Tiefenkarte. Allein schätzt sie die Form aus den Neigungen.',
   'Stamp and impression': 'Stempel und Abdruck',
   'Recessed makes a positive stamp. Raised makes a negative stamp. Mirroring keeps the impression facing the same way as the photo.':
     '„Vertieft“ erzeugt einen positiven Stempel, „Erhaben“ einen negativen. Durch Spiegeln des Stempels erscheint der Abdruck so herum wie das Foto.',
@@ -138,6 +118,32 @@ const de = {
   'Load a depth map to use the mask.': 'Lade eine Tiefenkarte, um die Maske zu verwenden.',
   'Check the image format.': 'Bitte das Bildformat prüfen.',
   'Could not save STL.': 'STL konnte nicht gespeichert werden.',
+  'Cylinder and sphere': 'Zylinder und Kugel',
+  Mask: 'Maske',
+  'Depth by object': 'Tiefe pro Objekt',
+  'Send the English prompt and your photo to Gemini. Load the greyscale image here.':
+    'Schicke Gemini den englischen Prompt mit dem Foto. Lade hier das Graustufenbild.',
+  '2. Separate objects': '2. Objekte trennen',
+  'Send the photo and depth map with the mask prompt. Load the colored PNG here.':
+    'Schicke Gemini Foto und Tiefenkarte mit dem Maskenprompt. Lade hier die farbige PNG.',
+  'Curvature from mask': 'Wölbung aus Maske',
+  'Local depth': 'Lokale Tiefe',
+  'Elliptical profile': 'Ellipsenprofil',
+  'Depth spacing': 'Tiefenstaffelung',
+  'Same plane': 'Eine Ebene',
+  Staggered: 'Gestaffelt',
+  '3. Set stamp size': '3. Stempel',
+  'Compare 6 mm with 2 mm. Keep spacing at zero.': 'Vergleiche 6 mm mit 2 mm bei 0 % Staffelung.',
+  'Two images for separate objects': 'Zwei Bilder für getrennte Objekte',
+  'Copy the first English prompt and send it to Gemini with your photo. Then use the mask prompt with both the photo and the finished depth map. Each touching object needs a different solid color on a black background. Check alignment in the Mask tab.':
+    'Schicke Gemini den ersten englischen Prompt mit dem Foto. Verwende dann den Maskenprompt mit dem Foto und der fertigen Tiefenkarte. Benachbarte Objekte brauchen verschiedene Vollfarben auf schwarzem Hintergrund. Prüfe unter „Maske“, ob die Konturen zur Tiefenkarte passen.',
+  'At 0% each object uses its own dark-to-light range. At 100% its outline determines the curvature, even on a flat depth map. A partly hidden object may look too narrow. Reduce this setting to preserve details such as facial features.':
+    'Bei 0 % nutzt jedes Objekt seinen eigenen Grauwertbereich. Bei 100 % gibt der Umriss die Wölbung vor, auch bei einer flachen Tiefenkarte. Teilweise verdeckte Objekte können zu schmal wirken. Für Gesichtsdetails hilft ein niedriger Wert.',
+  'At 0% all objects share a base. Increasing this value lifts lighter objects and leaves less height for curvature. Use the cylinder and sphere example to compare 6 mm and 2 mm on the same plane.':
+    'Bei 0 % liegen alle Objekte auf einer Ebene. Höhere Werte heben hellere Objekte an. Dadurch bleibt weniger Höhe für die Wölbung. Vergleiche beim Beispiel „Zylinder und Kugel“ die Reliefhöhen 6 mm und 2 mm auf einer Ebene.',
+  'Omit the mask for direct depth scaling. A normal map can add detail. All maps need the same framing.':
+    'Ohne Maske skaliert der Regler die Tiefenkarte direkt. Eine Normalenkarte kann Details ergänzen. Alle Karten brauchen denselben Bildausschnitt.',
+  'Invalid object settings.': 'Ungültige Objekteinstellungen.',
 };
 
 export function t(text) {

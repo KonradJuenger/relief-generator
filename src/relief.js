@@ -1,3 +1,5 @@
+import { labelObjects, remapObjects } from './objects.js';
+
 // Grid rows run from the top of an image toward -Y in the printed part.
 export function sample(data, w, h, x, y, channels = 1, channel = 0) {
   const x0 = Math.floor(x),
@@ -148,49 +150,12 @@ function solveSlopes(sx, sy, dx, dy, w, h) {
   return solution;
 }
 
-function objectRelief(depth, mask, w, h, strength) {
-  const labels = new Uint8Array(w * h);
-  const heights = new Float32Array(w * h);
-  const counts = new Uint32Array(8);
-  const histograms = Array.from({ length: 8 }, () => new Uint32Array(256));
+function objectRelief(depth, mask, w, h, settings) {
+  const colors = labelObjects(mask, w, h);
+  const input = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++)
-    for (let x = 0; x < w; x++, i++) {
-      const mx = Math.round((x * (mask.width - 1)) / (w - 1));
-      const my = Math.round((y * (mask.height - 1)) / (h - 1));
-      const pixel = (my * mask.width + mx) * 3;
-      const label =
-        (mask.data[pixel] >= 0.5 ? 4 : 0) +
-        (mask.data[pixel + 1] >= 0.5 ? 2 : 0) +
-        (mask.data[pixel + 2] >= 0.5 ? 1 : 0);
-      const height = read(depth, x, y, w, h);
-      labels[i] = label;
-      heights[i] = height;
-      counts[label]++;
-      histograms[label][Math.round(height * 255)]++;
-    }
-  function percentile(label, fraction) {
-    const target = Math.max(1, Math.ceil(counts[label] * fraction));
-    let total = 0;
-    for (let bin = 0; bin < 256; bin++) {
-      total += histograms[label][bin];
-      if (total >= target) return bin / 255;
-    }
-    return 0;
-  }
-  const bands = Array.from(counts, (_, label) => {
-    const center = percentile(label, 0.5);
-    const radius = Math.max(0.06, center - percentile(label, 0.05), percentile(label, 0.95) - center);
-    return { center, radius, target: 0.32 + center * 0.36 };
-  });
-  if (strength > 0)
-    for (let i = 0; i < heights.length; i++) {
-      const label = labels[i];
-      const { center, radius, target } = bands[label];
-      const local = Math.max(-1, Math.min(1, (heights[i] - center) / radius));
-      const compressed = label ? target + 0.24 * local : 0;
-      heights[i] += strength * (compressed - heights[i]);
-    }
-  return { heights, labels };
+    for (let x = 0; x < w; x++, i++) input[i] = read(depth, x, y, w, h);
+  return remapObjects(input, colors, w, h, settings.profile ?? 0.8, settings.stagger ?? 0);
 }
 
 function normalDetail(field, labels, w, h, x, y) {
@@ -241,8 +206,7 @@ export function buildRelief(maps, settings) {
     }
   // Avoid stretching sub-quantization ripple across the entire stamp depth.
   const span = Math.max(max - min, largest * 0.0005);
-  const objects =
-    maps.object && maps.depth && objectRelief(maps.depth, maps.object, w, h, settings.compression ?? 0);
+  const objects = maps.object && maps.depth && objectRelief(maps.depth, maps.object, w, h, settings);
   const range = objects ? depth : (1 - mix) * depth + mix * normalDepth;
   const ring = [];
   for (let y = 0; y < h; y++) ring.push(y * w);

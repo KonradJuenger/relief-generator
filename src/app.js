@@ -1,5 +1,7 @@
 import './style.css';
 import { setupLanguage, t } from './language.js';
+import profileDepth from './assets/profiles-depth.png';
+import profileMask from './assets/profiles-mask.png';
 import cylinderDepth from './assets/cylinders.png';
 import {
   createIcons,
@@ -62,7 +64,8 @@ const defaults = {
   base: 3,
   resolution: 1024,
   mix: 0.5,
-  compression: 0.75,
+  profile: 0.8,
+  stagger: 0,
   negative: false,
   mirror: true,
   flipGreen: false,
@@ -100,14 +103,14 @@ function displayTab(next = tab) {
   all('[data-tab]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
     button.disabled = button.dataset.tab !== 'model' && !maps[button.dataset.tab];
-    button.hidden = button.dataset.tab === 'normal' && !maps.normal;
+    button.hidden = ['normal', 'object'].includes(button.dataset.tab) && !maps[button.dataset.tab];
   });
   const model = tab === 'model';
   $('viewport').hidden = !model;
   $('image-stage').hidden = model;
   if (!model) {
     $('map-preview').src = maps[tab].preview;
-    $('map-preview').alt = t(tab === 'depth' ? 'Depth' : 'Normal map');
+    $('map-preview').alt = t(tab === 'depth' ? 'Depth' : tab === 'object' ? 'Mask' : 'Normal map');
   } else viewer?.layout();
   document.querySelector('.view-select').hidden = !model || !viewer;
   document.querySelector('.view-tools').hidden = !model || !viewer;
@@ -143,7 +146,13 @@ function refresh() {
     row.querySelector('.remove').hidden = !map;
   }
   $('project').textContent = example
-    ? t(example === 'cylinders' ? 'Crossed cylinders' : 'Portrait stamp')
+    ? t(
+        example === 'profiles'
+          ? 'Cylinder and sphere'
+          : example === 'cylinders'
+            ? 'Crossed cylinders'
+            : 'Portrait stamp',
+      )
     : (maps.depth || maps.normal)?.name.replace(/\.[^.]+$/, '') || t('Untitled relief');
   const ratioMap = maps.depth || maps.normal;
   $('image-ratio').disabled = !ratioMap;
@@ -157,9 +166,11 @@ function refresh() {
     : t('Load an image first');
   $('z-controls').hidden = !maps.depth;
   $('z-hint').textContent = t(
-    example === 'cylinders'
-      ? '20 mm is full depth. Try 2 mm for one tenth.'
-      : 'Lower values flatten the relief without changing its outline.',
+    example === 'profiles'
+      ? 'Compare 6 mm with 2 mm. Keep spacing at zero.'
+      : example === 'cylinders'
+        ? '20 mm is full depth. Try 2 mm for one tenth.'
+        : 'Lower values flatten the relief without changing its outline.',
   );
   syncDepth();
   $('mirror').checked = settings.mirror;
@@ -168,11 +179,13 @@ function refresh() {
   $('mix').style.setProperty('--progress', $('mix').value + '%');
   $('mix-value').value = $('mix').value + '%';
   const paired = Boolean(maps.depth && maps.normal);
-  $('advanced-active').hidden = !(maps.object || maps.normal);
+  $('advanced-active').hidden = !maps.normal;
   $('object-controls').hidden = !matchingObjects();
-  $('compression').value = Math.round(settings.compression * 100);
-  $('compression').style.setProperty('--progress', $('compression').value + '%');
-  $('compression-value').value = $('compression').value + '%';
+  for (const id of ['profile', 'stagger']) {
+    $(id).value = Math.round(settings[id] * 100);
+    $(id).style.setProperty('--progress', (100 * $(id).valueAsNumber) / Number($(id).max) + '%');
+    $(id + '-value').value = $(id).value + '%';
+  }
   $('normal-blend-label').textContent = t(matchingObjects() ? 'Normal detail' : 'Normal blend');
   $('mix').hidden = !paired;
   $('mix-value').closest('.blend').hidden = !paired;
@@ -310,7 +323,7 @@ async function loadFile(kind, file) {
     const map = await decodeMap(file, file.name, kind);
     if (ticket !== serial[kind]) return;
     if (example) {
-      maps = { depth: null, normal: null, object: null };
+      if (kind !== 'object') maps = { depth: null, normal: null, object: null };
       example = false;
     }
     const first = !hasMaps();
@@ -363,23 +376,29 @@ for (const kind of kinds) {
   };
 }
 async function loadExample(kind = 'portrait') {
-  const cylinders = kind === 'cylinders';
+  const cylinders = kind === 'cylinders',
+    profiles = kind === 'profiles';
   const tickets = kinds.map((k) => ++serial[k]);
   loading++;
   buttons();
   try {
-    const response = await fetch(cylinders ? cylinderDepth : exampleDepth);
+    const response = await fetch(profiles ? profileDepth : cylinders ? cylinderDepth : exampleDepth);
     if (!response.ok) throw new Error('Example image unavailable.');
     const depth = await decodeMap(
       await response.blob(),
-      cylinders ? 'cylinders.png' : 'cameo-depth.png',
+      profiles ? 'profiles-depth.png' : cylinders ? 'cylinders.png' : 'cameo-depth.png',
       'depth',
     );
+    const object = profiles
+      ? await decodeMap(await (await fetch(profileMask)).blob(), 'profiles-mask.png', 'object')
+      : null;
     if (kinds.some((k, i) => tickets[i] !== serial[k])) return;
-    maps = { depth, normal: null, object: null };
+    maps = { depth, normal: null, object };
     example = kind;
     mapsChanged = true;
     Object.assign(settings, defaults);
+    if (profiles)
+      Object.assign(settings, { width: 42, height: 18, depth: 2, mirror: false, profile: 1 });
     if (cylinders) Object.assign(settings, { depth: 2, mirror: false });
     for (const id of numeric) $(id).value = settings[id];
     setDimensions(depth);
@@ -447,13 +466,13 @@ for (const id of numeric)
     }
     compute();
   };
-$('compression').oninput = () => {
-  settings.compression = Number($('compression').value) / 100;
-  refresh();
-  compute();
-};
-const promptHint =
-  'Send the prompt and photo to Gemini. Load the resulting greyscale image below. One map is enough.';
+for (const id of ['profile', 'stagger'])
+  $(id).oninput = () => {
+    settings[id] = $(id).valueAsNumber / 100;
+    refresh();
+    compute();
+  };
+const promptHint = 'Send the English prompt and your photo to Gemini. Load the greyscale image here.';
 $('photo-style').onchange = () => {
   $('prompt-feedback').textContent = t(promptHint);
   $('prompt-fallback').hidden = true;
@@ -464,8 +483,7 @@ for (const button of all('[data-prompt]')) {
   let reset;
   button.onclick = async () => {
     const kind = button.dataset.prompt;
-    const prompt =
-      prompts[document.documentElement.lang][kind === 'depth' ? $('photo-style').value : kind];
+    const prompt = prompts[kind === 'depth' ? $('photo-style').value : kind];
     const fallback = $('prompt-fallback');
     fallback.hidden = true;
     try {

@@ -18,6 +18,7 @@
             <select id="example" class="quiet" aria-label="Load example">
               <option value="" selected disabled>Examples</option>
               <option value="portrait">Portrait</option>
+              <option value="profiles">Cylinder and sphere</option>
               <option value="cylinders">Crossed cylinders</option>
             </select>
             <select id="language" aria-label="Language" class="quiet">
@@ -40,6 +41,7 @@
           <nav class="tabs floating" aria-label="Preview mode">
             <button data-tab="model" aria-pressed="true"><i data-lucide="box"></i>3D model</button>
             <button data-tab="depth" aria-pressed="false">Depth</button>
+            <button data-tab="object" aria-pressed="false" hidden>Mask</button>
             <button data-tab="normal" aria-pressed="false">Normal</button>
           </nav>
           <div class="view-select floating">
@@ -70,7 +72,7 @@
             <h2><label for="photo-style">1. Create a depth map</label></h2>
             <select id="photo-style">
               <option value="raw">Same as photo</option>
-              <option value="compressed" selected>Shallow relief · camera depth</option>
+              <option value="compressed" selected>Depth by object</option>
               <option value="isolated">Isolated and refined</option>
             </select>
             <div class="prompt-actions">
@@ -81,8 +83,7 @@
             </div>
             <textarea id="prompt-fallback" readonly aria-label="Prompt to copy" hidden></textarea>
             <p class="prompt-feedback" id="prompt-feedback" role="status">
-              Send the prompt and photo to Gemini. Load the resulting greyscale image below. One map is
-              enough.
+              Send the English prompt and your photo to Gemini. Load the greyscale image here.
             </p>
             <div class="map-row" data-kind="depth">
               <button class="map-input" id="load-depth" title="Choose a depth map">
@@ -103,8 +104,46 @@
             />
           </section>
           <section>
+            <h2>2. Separate objects</h2>
+            <p class="hint">
+              Send the photo and depth map with the mask prompt. Load the colored PNG here.
+            </p>
+            <div class="prompt-actions">
+              <button data-prompt="object">Copy mask prompt</button
+              ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+                >Open Gemini ↗</a
+              >
+            </div>
+            <div class="map-row" data-kind="object">
+              <button class="map-input" id="load-object" title="Choose an object map">
+                <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
+                ><span class="map-text"><b>Object mask (clown pass)</b><small>Add image</small></span
+                ><i data-lucide="upload"></i>
+              </button>
+              <button class="remove" aria-label="Remove object map" title="Remove object map">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <input type="file" id="file-object" accept="image/png" hidden />
+
+            <div id="object-controls" hidden>
+              <div class="blend">
+                <label for="profile">Curvature from mask</label
+                ><output id="profile-value" for="profile"></output>
+              </div>
+              <input type="range" id="profile" min="0" max="100" step="1" value="80" />
+              <div class="ends"><span>Local depth</span><span>Elliptical profile</span></div>
+              <div class="blend">
+                <label for="stagger">Depth spacing</label
+                ><output id="stagger-value" for="stagger"></output>
+              </div>
+              <input type="range" id="stagger" min="0" max="75" step="1" value="0" />
+              <div class="ends"><span>Same plane</span><span>Staggered</span></div>
+            </div>
+          </section>
+          <section>
             <div class="geometry-head">
-              <h2>2. Set stamp size</h2>
+              <h2>3. Set stamp size</h2>
               <button id="image-ratio" class="ratio-action">Match image ratio</button>
             </div>
             <div class="field-pair">
@@ -186,39 +225,6 @@
                 Advanced settings <span id="advanced-active" hidden>· maps active</span>
               </summary>
               <div class="advanced-maps">
-                <p class="hint">
-                  Optional maps need the same crop. Send Gemini the original photo and the finished
-                  depth map.
-                </p>
-                <h3>Bring objects closer in depth</h3>
-                <p class="hint">
-                  A color mask separates touching objects. Skip this step to scale all heights equally.
-                </p>
-                <div class="prompt-actions">
-                  <button data-prompt="object">Copy mask prompt</button
-                  ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
-                    >Open Gemini ↗</a
-                  >
-                </div>
-                <div class="map-row" data-kind="object">
-                  <button class="map-input" id="load-object" title="Choose an object map">
-                    <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
-                    ><span class="map-text"
-                      ><b>Object mask (clown pass)</b><small>Add image</small></span
-                    ><i data-lucide="upload"></i>
-                  </button>
-                  <button class="remove" aria-label="Remove object map" title="Remove object map">
-                    <i data-lucide="x"></i>
-                  </button>
-                </div>
-                <input type="file" id="file-object" accept="image/png" hidden />
-                <div id="object-controls" hidden>
-                  <div class="blend">
-                    <label for="compression">Scene compression</label
-                    ><output id="compression-value" for="compression">75%</output>
-                  </div>
-                  <input type="range" id="compression" min="0" max="100" value="75" step="1" />
-                </div>
                 <h3>Add surface detail</h3>
                 <p class="hint">
                   Use a normal map for fine slopes. Reduce its influence if the surface looks noisy.
@@ -303,26 +309,28 @@
         <h2>Map guide</h2>
         <button class="icon" id="close-help" aria-label="Close guide"><i data-lucide="x"></i></button>
       </header>
-      <h3>One depth map is enough</h3>
+      <h3>Two images for separate objects</h3>
       <p>
-        Copy a prompt and send it to Gemini with your photo. Save the greyscale result, preferably as a
-        PNG. If you already have a map, load it directly. The style menu only changes the prompt.
+        Copy the first English prompt and send it to Gemini with your photo. Then use the mask prompt
+        with both the photo and the finished depth map. Each touching object needs a different solid
+        color on a black background. Check alignment in the Mask tab.
       </p>
-      <h3>Scale along the camera axis</h3>
+      <h3>Curvature from mask</h3>
       <p>
-        Black meets the base. White reaches the chosen relief height. Halving that value halves every
-        height above the base while keeping the outline and overlaps in place. Flat areas in the image
-        stay flat.
+        At 0% each object uses its own dark-to-light range. At 100% its outline determines the
+        curvature, even on a flat depth map. A partly hidden object may look too narrow. Reduce this
+        setting to preserve details such as facial features.
       </p>
+      <h3>Depth spacing</h3>
       <p>
-        Try Crossed cylinders under Examples. Compare 20 mm and 2 mm from the front. The stamp fills
-        everything under the visible surface down to the base.
+        At 0% all objects share a base. Increasing this value lifts lighter objects and leaves less
+        height for curvature. Use the cylinder and sphere example to compare 6 mm and 2 mm on the same
+        plane.
       </p>
       <h3>Optional maps</h3>
       <p>
-        Use a PNG mask with a black background and distinct solid colors for touching objects. Scene
-        compression adjusts the spacing between color groups. A normal map adds local detail with a mask
-        or blends with the depth map without one. A normal map alone estimates the shape from slopes.
+        Omit the mask for direct depth scaling. A normal map can add detail. All maps need the same
+        framing.
       </p>
       <h3>Stamp and impression</h3>
       <p>
