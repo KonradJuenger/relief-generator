@@ -1,8 +1,8 @@
 # Relief editor
 
-The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Load a clown pass to shape individual objects. Advanced settings also accept a tangent-space normal map.
+The editor turns a depth map into a solid binary STL for a clay stamp. It opens with a cylinder and sphere on the same plane, a 2 mm relief and a 3 mm backing. The example includes both a depth map and a clown pass. Advanced settings also accept a tangent-space normal map.
 
-![Portrait stamp in the editor](docs/workspace.png)
+![Cylinder and sphere in the editor](docs/workspace.png)
 
 ## Download
 

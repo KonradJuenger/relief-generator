@@ -323,7 +323,7 @@ async function loadFile(kind, file) {
     const map = await decodeMap(file, file.name, kind);
     if (ticket !== serial[kind]) return;
     if (example) {
-      if (kind !== 'object') maps = { depth: null, normal: null, object: null };
+      maps = { depth: null, normal: null, object: null };
       example = false;
     }
     const first = !hasMaps();
@@ -375,7 +375,7 @@ for (const kind of kinds) {
     compute();
   };
 }
-async function loadExample(kind = 'portrait') {
+async function loadExample(kind = 'profiles') {
   const cylinders = kind === 'cylinders',
     profiles = kind === 'profiles';
   const tickets = kinds.map((k) => ++serial[k]);

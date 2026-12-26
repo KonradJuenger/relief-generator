@@ -1,6 +1,6 @@
 {
   "name": "relief-generator",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "A desktop relief editor for turning depth and normal maps into solid STL models.",
   "author": "KonradJuenger",
