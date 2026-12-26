@@ -24,7 +24,7 @@ function openWindow() {
     height: 900,
     minWidth: 820,
     minHeight: 610,
-    title: 'Relief editor',
+    title: 'Relief-Editor',
     backgroundColor: '#fafafa',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true },
@@ -58,7 +58,7 @@ app.whenReady().then(() => {
         .slice(0, 100) || 'relief';
     const { canceled, filePath } = await dialog.showSaveDialog(window, {
       defaultPath: stem + '.stl',
-      filters: [{ name: 'Binary STL', extensions: ['stl'] }],
+      filters: [{ name: 'STL', extensions: ['stl'] }],
     });
     if (canceled) return false;
     await fs.writeFile(filePath, bytes);

@@ -1,6 +1,6 @@
 # Relief editor
 
-The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced mode accepts an object map and a tangent-space normal map.
+The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced settings accept an object map and a tangent-space normal map.
 
 ![Portrait stamp in the editor](docs/workspace.png)
 
@@ -10,13 +10,39 @@ On iPad or desktop, [open the editor in your browser](https://konradjuenger.gith
 
 Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) or Intel (x64) from [GitHub Releases](https://github.com/KonradJuenger/relief-generator/releases/latest). These builds have no publisher certificate or Apple notarization. Development builds are available as artifacts in [GitHub Actions](https://github.com/KonradJuenger/relief-generator/actions/workflows/desktop.yml).
 
+## Schnellstart auf Deutsch
+
+Oberfläche und Prompts sind standardmäßig auf Deutsch. Oben kannst du zu Englisch wechseln. Die Auswahl bleibt auf dem Gerät gespeichert, sofern der Browser dies erlaubt.
+
+1. Wähle **Flaches Relief · Kameratiefe** und **Prompt kopieren**. Sende den Prompt zusammen mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**. Hast du bereits eine Karte, kannst du direkt damit anfangen.
+2. Stelle die Maße ein. **Reliefhöhe** skaliert alle Tiefen über der Grundplatte gemeinsam. Unter **Beispiele → Gekreuzte Zylinder** kannst du 20 mm mit 2 mm vergleichen.
+3. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
+
+![Vier gekreuzte Zylinder, auf ein Zehntel der Tiefe gestaucht und als Stempel](docs/cylinders.png)
+
+Eine Tiefenkarte reicht aus. Die Objektmaske und die Normalenkarte sind unter **Erweitert** optional. Eine Farbmaske allein enthält keine Information zur Wölbung. Ist eine Fläche in der Tiefenkarte einfarbig, bleibt sie beim Skalieren eben.
+
+### Standardprompt für Nano Banana
+
+```text
+Erzeuge aus meinem Foto eine einzige deckende Tiefenkarte in Graustufen als PNG. Erfasse das Hauptmotiv mit allen einander überlagernden Teilen. Behalte Bildgröße, Ausschnitt, Perspektive, Identität, Pose, Umrisse und Seitenorientierung exakt bei. Setze den übrigen Hintergrund auf reines Schwarz.
+
+Rekonstruiere gedanklich zuerst die räumliche Form. Erfasse an jedem Bildpunkt die erste von der Kamera aus sichtbare Oberfläche. Kodiere die Tiefe entlang der Kameraachse mit einer einzigen linearen Skala für das ganze Motiv. Der nächste Punkt ist weiß, der entfernteste sichtbare Teil des Motivs dunkelgrau. Nutze den vollen Tiefenumfang. Die Höhe reduziere ich später in der Software.
+
+Erhalte den stetigen Tiefenverlauf entlang schräg liegender Körper. Quer zu einem runden Rohr folgt die Tiefe einem Kreisbogen. Vom Scheitel zu beiden Rändern nimmt die Neigung kontinuierlich zu. Erhalte die genaue Kante, an der ein näherer Körper einen anderen verdeckt. Vermeide flache Plateaus, einfarbige Höhenstufen, Konturlinien, weichgezeichnete Ränder und erfundene Fasen. Ignoriere Materialfarben, Reflexe, Licht, Texturen und Schatten. Gib ausschließlich die Tiefenkarte ohne Schattierung, Beschriftung oder Reliefansicht aus.
+```
+
 ## Make a relief
 
-Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** (the default) to ask Gemini to fit the objects into a shared shallow height band while keeping shape within each object, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. This selector changes the prompt. The imported depth PNG supplies the shape.
+Select **EN** for English controls and prompts. Choose **Shallow relief · camera depth** (the default) to capture the subject with its full depth on a black background, **Same as photo** for the entire scene, or **Isolated and refined** for simplified detail. Click **Copy prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. The style selector only changes the prompt.
+
+**Relief height** scales camera-axis depth. With a linear depth map alone, every positive surface height above the backing equals the grey value from 0 to 1 multiplied by the chosen height. Reducing the height scales both local curvature and gaps. The stamp fills the space down to the backing. It cannot represent undercuts or hidden surfaces.
+
+Try **Examples → Crossed cylinders** at 20 mm and 2 mm. The [16-bit depth PNG](src/assets/cylinders.png) comes from orthographic ray intersections with four tilted cylinders. Regenerate it with `node scripts/cylinders.mjs`.
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
-2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
-3. Choose **Positive** to raise light areas, or **Negative** to recess them. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
+2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Match image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
+3. Choose **Recessed** for a positive tool or **Raised** for a negative tool. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
 4. The mesh defaults to 1024 samples along the longest edge. The resolution selector above Export supports up to 2048. A 2048 × 2048 binary STL is about 420 MB. The shorter edge follows the physical aspect ratio. Check the export bounds, triangle count and file size below the preview. The interactive view uses a lighter mesh at high resolutions.
 5. Select **Export STL**. The model includes side walls and a flat underside. STL stores coordinates without unit metadata, so select millimetres in your slicer or CAD importer.
 
@@ -26,17 +52,17 @@ Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu o
 
 | Desired result in clay | Stamp settings |
 | --- | --- |
-| A recessed portrait or figure | **Positive** makes the subject stand proud of the tool and press into the clay. |
-| A raised portrait or figure | **Negative** cuts the subject into the tool and lets the surrounding face press the clay down. |
+| A recessed portrait or figure | **Recessed** (positive tool) makes the subject stand proud of the tool and press into the clay. |
+| A raised portrait or figure | **Raised** (negative tool) cuts the subject into the tool and lets the surrounding face press the clay down. |
 | A face or lettering in the source orientation | Keep **Mirror for stamping** on. The tool reverses left to right and the transfer reverses it again. |
 
 The 3D preview shows the printable tool. The Depth and Normal tabs show the original images. Press a small test in your own clay to judge the relief depth and how well the finest features release.
 
 ## Using both maps
 
-In **Advanced mode**, use **Copy object map prompt** with the original photo and accepted depth PNG. The resulting object map (clown pass) uses black for the background and one of seven distinct flat palette colors per visible layer. Load it as PNG and adjust **Scene compression**. At 0% the depth map keeps its original heights. Higher values move each layer into a shallower shared range while preserving variation inside it. The relief height still sets the physical limit. An aligned normal map can add small local changes within the object regions.
+In **Advanced settings**, use **Copy mask prompt** with the original photo and accepted depth PNG. The resulting object map (clown pass) uses black for the background and one of seven solid palette colors per object. Touching objects need different colors. Reuse colors only for separate objects that can share compression settings. Load it as PNG and adjust **Scene compression**. At 0% the depth map keeps its original heights. Higher values move each layer into a shallower shared range while preserving variation inside it. The relief height still sets the physical limit. An aligned normal map can add small local changes within the object regions.
 
-Depth map height scales black through white into millimetres. The editor smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness and normal format are under Advanced mode.
+Depth map height scales black through white into millimetres. The editor smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness and normal format are under Advanced settings.
 
 ## Nano Banana prompts for a clay stamp
 
@@ -139,7 +165,7 @@ pigmentation, highlights, shadows and sensor noise. Do not add carved lines, rel
 styling, invented detail, mirroring or a new viewpoint. Return only the normal map.
 ```
 
-Start with depth alone and inspect the model from the top. Increase normal influence while checking landmarks such as eyelids, the nose tip and the lip line for doubled edges. Use **Use image ratio** to restore the photograph’s proportions after resizing.
+Start with depth alone and inspect the model from the top. Increase normal influence while checking landmarks such as eyelids, the nose tip and the lip line for doubled edges. Use **Match image ratio** to restore the photograph’s proportions after resizing.
 
 ## Run from source
 

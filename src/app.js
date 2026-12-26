@@ -1,4 +1,6 @@
 import './style.css';
+import { setupLanguage, t } from './language.js';
+import cylinderDepth from './assets/cylinders.png';
 import {
   createIcons,
   Mountain,
@@ -17,7 +19,7 @@ import {
 import { Viewer } from './viewer.js';
 import { decodeMap } from './maps.js';
 import exampleDepth from './assets/cameo-depth.png';
-import { depthPrompts, objectPrompt, normalPrompt } from './prompts.js';
+import { prompts } from './prompts.js';
 
 const icons = {
   Mountain,
@@ -35,6 +37,15 @@ const icons = {
 };
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
+setupLanguage($('language'), () => {
+  $('prompt-fallback').hidden = true;
+  $('prompt-feedback').textContent = t(promptHint);
+  for (const [kind, label] of Object.entries(promptLabels))
+    document.querySelector('[data-prompt="' + kind + '"]').textContent = t(label);
+  refresh();
+  if (metrics && mesh) showMetrics();
+  if (lastStatus) status(...lastStatus);
+});
 createIcons({ icons });
 let viewer;
 try {
@@ -72,11 +83,13 @@ let mapsChanged = true,
 const serial = { depth: 0, normal: 0, object: 0 };
 const kinds = ['depth', 'normal', 'object'];
 const numeric = ['width', 'height', 'depth', 'normalDepth', 'base'];
-const format = (n) => Number(n.toFixed(2)).toLocaleString('en-US');
+const format = (n) => n.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 });
+let metrics, lastStatus;
 const hasMaps = () => Boolean(maps.depth || maps.normal);
 const valid = () => numeric.every((id) => $(id).validity.valid);
 function status(message, state = 'ready') {
-  $('status').lastElementChild.textContent = message;
+  lastStatus = [message, state];
+  $('status').lastElementChild.textContent = t(message);
   $('status').dataset.state = state;
 }
 function buttons() {
@@ -94,16 +107,16 @@ function displayTab(next = tab) {
   $('image-stage').hidden = model;
   if (!model) {
     $('map-preview').src = maps[tab].preview;
-    $('map-preview').alt = tab + ' map preview';
+    $('map-preview').alt = t(tab === 'depth' ? 'Depth' : 'Normal map');
   } else viewer?.layout();
   document.querySelector('.view-select').hidden = !model || !viewer;
   document.querySelector('.view-tools').hidden = !model || !viewer;
   const notice = !hasMaps()
-    ? 'Add a depth map or normal map to build a relief.'
+    ? 'Add a depth map or normal map.'
     : model && !viewer
       ? '3D preview requires WebGL 2. Map previews and STL export are available.'
       : '';
-  $('stage-message').textContent = notice;
+  $('stage-message').textContent = t(notice);
   $('stage-message').hidden = !notice;
 }
 function aspectMismatch(a, b) {
@@ -125,24 +138,30 @@ function refresh() {
       row.querySelector('small').textContent = map.name;
     } else {
       img.removeAttribute('src');
-      row.querySelector('small').textContent = 'Choose image…';
+      row.querySelector('small').textContent = t('Choose image…');
     }
     row.querySelector('.remove').hidden = !map;
   }
   $('project').textContent = example
-    ? 'Portrait stamp'
-    : (maps.depth || maps.normal)?.name.replace(/\.[^.]+$/, '') || 'Untitled relief';
+    ? t(example === 'cylinders' ? 'Crossed cylinders' : 'Portrait stamp')
+    : (maps.depth || maps.normal)?.name.replace(/\.[^.]+$/, '') || t('Untitled relief');
   const ratioMap = maps.depth || maps.normal;
   $('image-ratio').disabled = !ratioMap;
   $('image-ratio').title = ratioMap
-    ? 'Match ' +
-      ratioMap.name +
+    ? t('Match image ratio and lock dimensions') +
       ' (' +
       ratioMap.sourceWidth +
       ' × ' +
       ratioMap.sourceHeight +
-      ' px) and lock the ratio'
-    : 'Add a source map to match its aspect ratio';
+      ' px)'
+    : t('Load an image first');
+  $('z-controls').hidden = !maps.depth;
+  $('z-hint').textContent = t(
+    example === 'cylinders'
+      ? '20 mm is full depth. Try 2 mm for one tenth.'
+      : 'Lower values flatten the relief without changing its outline.',
+  );
+  syncDepth();
   $('mirror').checked = settings.mirror;
   const influence = maps.depth ? (maps.normal ? settings.mix : 0) : maps.normal ? 1 : 0;
   $('mix').value = Math.round(influence * 100);
@@ -154,9 +173,9 @@ function refresh() {
   $('compression').value = Math.round(settings.compression * 100);
   $('compression').style.setProperty('--progress', $('compression').value + '%');
   $('compression-value').value = $('compression').value + '%';
-  $('normal-blend-label').textContent = matchingObjects() ? 'Normal detail' : 'Normal blend';
+  $('normal-blend-label').textContent = t(matchingObjects() ? 'Normal detail' : 'Normal blend');
   $('mix').hidden = !paired;
-  document.querySelector('.blend').hidden = !paired;
+  $('mix-value').closest('.blend').hidden = !paired;
   for (const [id, source] of [
     ['depth', 'depth'],
     ['normalDepth', 'normal'],
@@ -182,7 +201,8 @@ function compute() {
     mesh = null;
     viewer?.clear();
     for (const id of ['bounds', 'triangles', 'file-size']) $(id).textContent = '—';
-    status('Waiting for a source map');
+    metrics = null;
+    status(maps.object ? 'Load a depth map to use the mask.' : 'Waiting for a source map');
     return;
   }
   if (!valid()) {
@@ -221,7 +241,8 @@ worker.onmessage = async ({ data }) => {
         status('STL exported');
       }
     } catch (error) {
-      status('Could not save STL. ' + error.message, 'error');
+      status('Could not save STL.', 'error');
+      console.error(error);
     } finally {
       exporting = false;
       buttons();
@@ -239,12 +260,8 @@ worker.onmessage = async ({ data }) => {
   }
   mesh = data.mesh;
   viewer?.setMesh(mesh);
-  const triangles = data.triangles,
-    bytes = 84 + 50 * triangles;
-  $('bounds').textContent = [mesh.width, mesh.height, data.peak].map(format).join(' × ') + ' mm';
-  $('triangles').textContent = triangles.toLocaleString('en-US') + ' triangles';
-  $('file-size').textContent =
-    bytes >= 1e6 ? (bytes / 1e6).toFixed(2) + ' MB' : (bytes / 1000).toFixed(1) + ' kB';
+  metrics = { triangles: data.triangles, peak: data.peak };
+  showMetrics();
   const mismatch = aspectMismatch(maps.depth, maps.normal);
   const objectMismatch = aspectMismatch(maps.depth, maps.object);
   status(
@@ -257,6 +274,14 @@ worker.onmessage = async ({ data }) => {
   );
   buttons();
 };
+function showMetrics() {
+  const { triangles, peak } = metrics;
+  const bytes = 84 + 50 * triangles;
+  $('bounds').textContent = [mesh.width, mesh.height, peak].map(format).join(' × ') + ' mm';
+  $('triangles').textContent = format(triangles) + ' ' + t('triangles');
+  $('file-size').textContent =
+    bytes >= 1e6 ? format(bytes / 1e6) + ' MB' : format(bytes / 1000) + ' kB';
+}
 worker.onerror = (event) => {
   pending = false;
   exporting = false;
@@ -280,7 +305,7 @@ async function loadFile(kind, file) {
   const ticket = ++serial[kind];
   loading++;
   buttons();
-  status('Reading ' + file.name + '…', 'busy');
+  status(t('Reading') + ' ' + file.name + '…', 'busy');
   try {
     const map = await decodeMap(file, file.name, kind);
     if (ticket !== serial[kind]) return;
@@ -296,7 +321,15 @@ async function loadFile(kind, file) {
     refresh();
     compute();
   } catch (error) {
-    if (ticket === serial[kind]) status('Could not read ' + file.name + '. ' + error.message, 'error');
+    if (ticket === serial[kind])
+      status(
+        t('Could not read') +
+          ' ' +
+          file.name +
+          '. ' +
+          t(error.name === 'Error' ? error.message : 'Check the image format.'),
+        'error',
+      );
   } finally {
     loading--;
     buttons();
@@ -329,19 +362,25 @@ for (const kind of kinds) {
     compute();
   };
 }
-async function loadExample() {
+async function loadExample(kind = 'portrait') {
+  const cylinders = kind === 'cylinders';
   const tickets = kinds.map((k) => ++serial[k]);
   loading++;
   buttons();
   try {
-    const response = await fetch(exampleDepth);
+    const response = await fetch(cylinders ? cylinderDepth : exampleDepth);
     if (!response.ok) throw new Error('Example image unavailable.');
-    const depth = await decodeMap(await response.blob(), 'cameo-depth.png', 'depth');
+    const depth = await decodeMap(
+      await response.blob(),
+      cylinders ? 'cylinders.png' : 'cameo-depth.png',
+      'depth',
+    );
     if (kinds.some((k, i) => tickets[i] !== serial[k])) return;
     maps = { depth, normal: null, object: null };
-    example = true;
+    example = kind;
     mapsChanged = true;
     Object.assign(settings, defaults);
+    if (cylinders) Object.assign(settings, { depth: 2, mirror: false });
     for (const id of numeric) $(id).value = settings[id];
     setDimensions(depth);
     setLock(true);
@@ -352,7 +391,8 @@ async function loadExample() {
     compute();
   } catch (error) {
     refresh();
-    status(error.message, 'error');
+    status('Example image unavailable.', 'error');
+    console.error(error);
   } finally {
     loading--;
     buttons();
@@ -379,10 +419,25 @@ $('mirror').onchange = () => {
   settings.mirror = $('mirror').checked;
   compute();
 };
+function syncDepth() {
+  const slider = $('z-range');
+  if (document.activeElement !== slider || settings.depth > Number(slider.max))
+    slider.max = Math.max(20, settings.depth);
+  slider.value = settings.depth;
+  slider.style.setProperty(
+    '--progress',
+    (100 * (slider.valueAsNumber - 0.1)) / (Number(slider.max) - 0.1) + '%',
+  );
+}
+$('z-range').oninput = () => {
+  $('depth').value = $('z-range').value;
+  $('depth').oninput();
+};
 for (const id of numeric)
   $(id).oninput = () => {
     if ($(id).validity.valid) {
       settings[id] = $(id).valueAsNumber;
+      if (id === 'depth') syncDepth();
       if (locked && (id === 'width' || id === 'height')) {
         const peer = id === 'width' ? 'height' : 'width';
         settings[peer] =
@@ -397,39 +452,37 @@ $('compression').oninput = () => {
   refresh();
   compute();
 };
-const promptHint = 'Paste into Gemini with your photo, then load the depth PNG.';
+const promptHint =
+  'Send the prompt and photo to Gemini. Load the resulting greyscale image below. One map is enough.';
 $('photo-style').onchange = () => {
-  $('prompt-feedback').textContent = promptHint;
+  $('prompt-feedback').textContent = t(promptHint);
   $('prompt-fallback').hidden = true;
 };
+const promptLabels = { depth: 'Copy prompt', object: 'Copy mask prompt', normal: 'Copy normal prompt' };
 for (const button of all('[data-prompt]')) {
-  const name = button.textContent;
+  const label = promptLabels[button.dataset.prompt];
   let reset;
   button.onclick = async () => {
     const kind = button.dataset.prompt;
     const prompt =
-      kind === 'depth'
-        ? depthPrompts[$('photo-style').value]
-        : kind === 'object'
-          ? objectPrompt
-          : normalPrompt;
+      prompts[document.documentElement.lang][kind === 'depth' ? $('photo-style').value : kind];
     const fallback = $('prompt-fallback');
     fallback.hidden = true;
     try {
       await navigator.clipboard.writeText(prompt);
-      button.textContent = 'Copied';
-      $('prompt-feedback').textContent =
-        kind === 'depth' ? promptHint : 'Attach the original photo and accepted depth PNG in Gemini.';
+      button.textContent = t('Copied');
+      $('prompt-feedback').textContent = t(promptHint);
       clearTimeout(reset);
       reset = setTimeout(() => {
-        button.textContent = name;
+        button.textContent = t(label);
       }, 1500);
     } catch {
+      button.closest('.prompt-actions').after(fallback);
       fallback.value = prompt;
       fallback.hidden = false;
       fallback.focus();
       fallback.select();
-      $('prompt-feedback').textContent = 'Copy the selected prompt, then open Gemini.';
+      $('prompt-feedback').textContent = t('Copy the selected prompt, then open Gemini.');
     }
   };
 }
@@ -461,7 +514,10 @@ $('fit').onclick = () => {
   viewer?.fit();
   $('camera').value = 'iso';
 };
-$('example').onclick = loadExample;
+$('example').onchange = () => {
+  loadExample($('example').value);
+  $('example').value = '';
+};
 $('help').onclick = () => $('guide').showModal();
 $('close-help').onclick = () => $('guide').close();
 let exportName = 'relief';

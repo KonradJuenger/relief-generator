@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -15,7 +15,15 @@
         <header class="workspace-head">
           <h1 id="project">Portrait stamp</h1>
           <div class="header-actions">
-            <button id="example" class="quiet">Example</button>
+            <select id="example" class="quiet" aria-label="Load example">
+              <option value="" selected disabled>Examples</option>
+              <option value="portrait">Portrait</option>
+              <option value="cylinders">Crossed cylinders</option>
+            </select>
+            <select id="language" aria-label="Language" class="quiet">
+              <option value="de">DE</option>
+              <option value="en">EN</option>
+            </select>
             <button
               id="help"
               class="icon"
@@ -59,26 +67,27 @@
       <aside aria-label="Model settings">
         <div class="inspector">
           <section>
-            <h2><label for="photo-style">Photo style</label></h2>
+            <h2><label for="photo-style">1. Create a depth map</label></h2>
             <select id="photo-style">
               <option value="raw">Same as photo</option>
-              <option value="compressed" selected>Depth compressed</option>
+              <option value="compressed" selected>Shallow relief · camera depth</option>
               <option value="isolated">Isolated and refined</option>
             </select>
             <div class="prompt-actions">
-              <button data-prompt="depth">Copy depth prompt</button
+              <button data-prompt="depth">Copy prompt</button
               ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
                 >Open Gemini ↗</a
               >
             </div>
             <textarea id="prompt-fallback" readonly aria-label="Prompt to copy" hidden></textarea>
             <p class="prompt-feedback" id="prompt-feedback" role="status">
-              Paste into Gemini with your photo, then load the depth PNG.
+              Send the prompt and photo to Gemini. Load the resulting greyscale image below. One map is
+              enough.
             </p>
             <div class="map-row" data-kind="depth">
               <button class="map-input" id="load-depth" title="Choose a depth map">
                 <span class="thumb"><i data-lucide="image"></i><img alt="" hidden /></span
-                ><span class="map-text"><b>Depth map</b><small>Add image</small></span
+                ><span class="map-text"><b>Load depth map</b><small>Add image</small></span
                 ><i data-lucide="upload"></i>
               </button>
               <button class="remove" aria-label="Remove depth map" title="Remove depth map">
@@ -95,8 +104,8 @@
           </section>
           <section>
             <div class="geometry-head">
-              <h2>Geometry</h2>
-              <button id="image-ratio" class="ratio-action">Use image ratio</button>
+              <h2>2. Set stamp size</h2>
+              <button id="image-ratio" class="ratio-action">Match image ratio</button>
             </div>
             <div class="field-pair">
               <label
@@ -150,26 +159,52 @@
                 ></label
               >
             </div>
-            <div class="polarity-label">Polarity</div>
+            <div id="z-controls">
+              <input
+                type="range"
+                min="0.1"
+                max="20"
+                step="0.1"
+                value="5"
+                aria-label="Relief height in millimetres"
+                id="z-range"
+              />
+              <p class="hint" id="z-hint"></p>
+            </div>
+            <div class="polarity-label">Impression in clay</div>
             <div class="polarity" role="group" aria-label="Relief polarity">
-              <button id="positive" aria-pressed="true"><i data-lucide="mountain"></i>Positive</button
+              <button id="positive" aria-pressed="true"><i data-lucide="mountain"></i>Recessed</button
               ><button id="negative" aria-pressed="false">
-                <i data-lucide="flip-vertical-2"></i>Negative
+                <i data-lucide="flip-vertical-2"></i>Raised
               </button>
             </div>
             <label class="mirror"
               ><input type="checkbox" id="mirror" checked />Mirror for stamping</label
             >
             <details class="advanced">
-              <summary>Advanced mode <span id="advanced-active" hidden>· maps active</span></summary>
+              <summary>
+                Advanced settings <span id="advanced-active" hidden>· maps active</span>
+              </summary>
               <div class="advanced-maps">
+                <p class="hint">
+                  Optional maps need the same crop. Send Gemini the original photo and the finished
+                  depth map.
+                </p>
+                <h3>Bring objects closer in depth</h3>
+                <p class="hint">
+                  A color mask separates touching objects. Skip this step to scale all heights equally.
+                </p>
                 <div class="prompt-actions">
-                  <button data-prompt="object">Copy object map prompt</button>
+                  <button data-prompt="object">Copy mask prompt</button
+                  ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+                    >Open Gemini ↗</a
+                  >
                 </div>
                 <div class="map-row" data-kind="object">
-                  <button class="map-input" id="load-object" title="Choose a object map">
+                  <button class="map-input" id="load-object" title="Choose an object map">
                     <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
-                    ><span class="map-text"><b>Object map</b><small>Add image</small></span
+                    ><span class="map-text"
+                      ><b>Object mask (clown pass)</b><small>Add image</small></span
                     ><i data-lucide="upload"></i>
                   </button>
                   <button class="remove" aria-label="Remove object map" title="Remove object map">
@@ -184,8 +219,15 @@
                   </div>
                   <input type="range" id="compression" min="0" max="100" value="75" step="1" />
                 </div>
+                <h3>Add surface detail</h3>
+                <p class="hint">
+                  Use a normal map for fine slopes. Reduce its influence if the surface looks noisy.
+                </p>
                 <div class="prompt-actions">
-                  <button data-prompt="normal">Copy normal prompt</button>
+                  <button data-prompt="normal">Copy normal prompt</button
+                  ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+                    >Open Gemini ↗</a
+                  >
                 </div>
                 <div class="map-row" data-kind="normal">
                   <button class="map-input" id="load-normal" title="Choose a normal map">
@@ -261,41 +303,35 @@
         <h2>Map guide</h2>
         <button class="icon" id="close-help" aria-label="Close guide"><i data-lucide="x"></i></button>
       </header>
-      <h3>Depth sets the shape</h3>
+      <h3>One depth map is enough</h3>
       <p>
-        Use a greyscale image. White rises to the relief depth and black meets the base. Negative
-        reverses the heights.
+        Copy a prompt and send it to Gemini with your photo. Save the greyscale result, preferably as a
+        PNG. If you already have a map, load it directly. The style menu only changes the prompt.
       </p>
-      <h3>Advanced maps</h3>
+      <h3>Scale along the camera axis</h3>
       <p>
-        Choose a flat-color object map (clown pass) aligned with the depth image. Use pure black for the
-        background and one palette color per layer. Scene compression brings objects closer in depth
-        while keeping shape within each object.
-      </p>
-      <p>
-        Add an aligned tangent-space normal map for extra detail. With an object map loaded, normals
-        contribute small local changes inside its regions.
-      </p>
-      <h3>Preparing a pair</h3>
-      <p>
-        In Nano Banana, use the same reference, camera, crop and silhouette for both maps. Ask for unlit
-        data maps without shadows, text or perspective changes. Start with depth alone, then increase
-        normal influence while checking the model.
+        Black meets the base. White reaches the chosen relief height. Halving that value halves every
+        height above the base while keeping the outline and overlaps in place. Flat areas in the image
+        stay flat.
       </p>
       <p>
-        Either map also works alone. A normal-only reconstruction estimates relative height and scales
-        it to the selected depth.
+        Try Crossed cylinders under Examples. Compare 20 mm and 2 mm from the front. The stamp fills
+        everything under the visible surface down to the base.
       </p>
-      <h3>Inspect and export</h3>
+      <h3>Optional maps</h3>
       <p>
-        Use image ratio matches the depth image, or the normal image when used alone. It keeps the
-        longest side and links the dimensions. Mirror for stamping reverses the tool left to right so
-        the impression faces the same way as the source. A positive stamp leaves a recessed impression,
-        and a negative stamp leaves a raised impression.
+        Use a PNG mask with a black background and distinct solid colors for touching objects. Scene
+        compression adjusts the spacing between color groups. A normal map adds local detail with a mask
+        or blends with the depth map without one. A normal map alone estimates the shape from slopes.
+      </p>
+      <h3>Stamp and impression</h3>
+      <p>
+        Recessed makes a positive stamp. Raised makes a negative stamp. Mirroring keeps the impression
+        facing the same way as the photo.
       </p>
       <p>
-        Drag to orbit, right-drag to pan and scroll to zoom. Mesh resolution sets the sample count on
-        the longest edge. STL coordinates use millimetres.
+        Drag to rotate, right-drag to pan and scroll or pinch to zoom. Resolution sets the number of
+        samples on the longest edge. STL dimensions use millimetres.
       </p>
     </dialog>
     <script type="module" src="/src/app.js"></script>

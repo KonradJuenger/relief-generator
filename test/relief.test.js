@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRelief, binarySTL } from '../src/relief.js';
+import { cylinderMap, cylinderSurface, cylinders } from '../scripts/cylinders.mjs';
 
 const settings = {
   width: 20,
@@ -23,6 +24,40 @@ function normal(nx, ny) {
   };
 }
 const z = (mesh, x, y) => mesh.positions[(y * mesh.w + x) * 3 + 2];
+
+test('one linear depth map scales only camera Z, including tilted cylinders at overlaps', () => {
+  const map = cylinderMap(201, 161);
+  const image = { ...map, data: Float32Array.from(map.data, (value) => value / 65535) };
+  const options = { ...settings, width: 40, height: 32, resolution: 201 };
+  const full = buildRelief({ depth: image }, { ...options, depth: 20 });
+  const flat = buildRelief({ depth: image }, { ...options, depth: 2 });
+  assert.deepEqual(full.indices, flat.indices);
+  let overlaps = 0;
+  const surfaces = cylinders.map(cylinderSurface);
+  for (let i = 0; i < flat.w * flat.h; i++) {
+    const [x, y, z] = flat.positions.subarray(3 * i, 3 * i + 3);
+    assert.equal(x, full.positions[3 * i]);
+    assert.equal(y, full.positions[3 * i + 1]);
+    assert.ok(Math.abs((z - options.base) * 10 - (full.positions[3 * i + 2] - options.base)) < 0.00001);
+    const hits = surfaces.map((f) => f(x, y)).filter((h) => h > 0);
+    if (hits.length > 1) {
+      overlaps++;
+      assert.ok(Math.abs(z - options.base - 0.1 * Math.max(...hits)) < 0.001);
+    }
+  }
+  assert.ok(overlaps > 500);
+});
+
+test('cylinder fixture has circular sections, inclined axes and planar end caps', () => {
+  const cylinder = { center: [0, 0, 10], radius: 5, length: 20, yaw: 0, tilt: 0 };
+  const upright = cylinderSurface(cylinder);
+  assert.equal(upright(0, 0), 15);
+  assert.equal(upright(0, 3), 14);
+  assert.equal(upright(11, 0), 0);
+  const tilted = cylinderSurface({ ...cylinder, tilt: 30 });
+  assert.ok(Math.abs(tilted(2, 0) - tilted(0, 0) - 2 * Math.tan(Math.PI / 6)) < 1e-8);
+  assert.ok(Math.abs(tilted(10 * Math.cos(Math.PI / 6), 0) - 15) < 1e-8);
+});
 
 test('object compression narrows layer gaps while keeping local relief and the backing', () => {
   const image = { width: 7, height: 1, channels: 1, data: [0, 0.1, 0.15, 0.2, 0.8, 0.85, 0.9] };
