@@ -1,0 +1,55 @@
+name: Desktop builds
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: Windows x64, runner: windows-latest, os: win, arch: x64, ext: exe }
+          - { label: macOS Apple Silicon, runner: macos-latest, os: mac, arch: arm64, ext: dmg }
+          - { label: macOS Intel, runner: macos-latest, os: mac, arch: x64, ext: dmg }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- --${{ matrix.os }} --${{ matrix.arch }}
+      - name: Verify macOS application bundle
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict "$(find release -maxdepth 2 -name 'Stratum.app' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stratum-${{ matrix.os }}-${{ matrix.arch }}
+          path: release/*.${{ matrix.ext }}
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" installers/* --verify-tag --generate-notes --title "Stratum ${GITHUB_REF_NAME#v}"

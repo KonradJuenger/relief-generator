@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*;"
+    />
+    <title>Stratum · Relief generator</title>
+    <link rel="icon" href="/src/assets/mark.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="appbar">
+      <div class="brand">
+        <img src="/src/assets/mark.svg" alt="" /><b>Stratum</b><span>Relief generator</span>
+      </div>
+      <div class="header-actions">
+        <button id="example" class="quiet"><i data-lucide="mountain"></i>Load example</button>
+        <span class="divider"></span
+        ><button
+          id="help"
+          class="icon"
+          aria-label="Map and navigation guide"
+          title="Map and navigation guide"
+        >
+          <i data-lucide="circle-help"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="workspace" aria-label="Relief preview">
+        <header class="workspace-head">
+          <div class="project-name">
+            <span class="project-mark"></span>
+            <h1 id="project">Alpine ridge</h1>
+          </div>
+          <span class="source-note" id="project-type">Example model</span>
+        </header>
+        <div class="stage" id="stage">
+          <div class="viewport" id="viewport" aria-label="Interactive 3D model"></div>
+          <div id="image-stage" hidden><img alt="" id="map-preview" /></div>
+          <nav class="tabs floating" aria-label="Preview mode">
+            <button data-tab="model" aria-pressed="true"><i data-lucide="box"></i>3D model</button>
+            <button data-tab="depth" aria-pressed="false">Depth</button>
+            <button data-tab="normal" aria-pressed="false">Normal</button>
+          </nav>
+          <div class="view-select floating">
+            <select aria-label="Camera view" id="camera">
+              <option value="iso">Isometric</option>
+              <option value="top">Top view</option>
+              <option value="front">Front view</option>
+              <option value="orbit" hidden>Custom view</option></select
+            ><i data-lucide="chevron-down"></i>
+          </div>
+          <div class="stage-message" id="stage-message" hidden></div>
+          <svg id="axes" class="axes" width="72" height="66" viewBox="0 0 72 66" aria-hidden="true">
+            <line x1="32" y1="33" id="axis-x" />
+            <text>X</text>
+            <line x1="32" y1="33" id="axis-y" />
+            <text>Y</text>
+            <line x1="32" y1="33" id="axis-z" />
+            <text>Z</text>
+            <circle cx="32" cy="33" r="2.5" />
+          </svg>
+          <div class="view-tools floating">
+            <button class="icon" id="out" title="Zoom out" aria-label="Zoom out">
+              <i data-lucide="minus"></i>
+            </button>
+            <button class="icon" id="in" title="Zoom in" aria-label="Zoom in">
+              <i data-lucide="plus"></i></button
+            ><span class="divider"></span>
+            <button class="icon" id="fit" title="Fit model" aria-label="Fit model">
+              <i data-lucide="scan"></i>
+            </button>
+          </div>
+        </div>
+        <footer class="metrics">
+          <div>
+            <span><i data-lucide="box"></i>Bounds</span><strong id="bounds">—</strong>
+          </div>
+          <div>
+            <span><i data-lucide="triangle"></i>Triangles</span><strong id="triangles">—</strong>
+          </div>
+          <div>
+            <span><i data-lucide="hard-drive"></i>STL size</span><strong id="file-size">—</strong>
+          </div>
+        </footer>
+      </section>
+      <aside aria-label="Model settings">
+        <div class="inspector">
+          <section>
+            <h2>Source maps</h2>
+            <div class="map-row" data-kind="depth">
+              <button class="map-input" id="load-depth" title="Choose a depth map">
+                <span class="thumb"><i data-lucide="image"></i><img alt="" hidden /></span
+                ><span class="map-text"><b>Depth map</b><small>Add image</small></span
+                ><i data-lucide="upload"></i>
+              </button>
+              <button class="remove" aria-label="Remove depth map" title="Remove depth map">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <div class="map-row" data-kind="normal">
+              <button class="map-input" id="load-normal" title="Choose a normal map">
+                <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
+                ><span class="map-text"><b>Normal map</b><small>Add image</small></span
+                ><i data-lucide="upload"></i>
+              </button>
+              <button class="remove" aria-label="Remove normal map" title="Remove normal map">
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+            <input type="file" id="file-depth" accept="image/png,image/jpeg,image/webp" hidden /><input
+              type="file"
+              id="file-normal"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+            />
+            <div class="blend">
+              <label for="mix">Normal influence</label><output for="mix" id="mix-value">45%</output>
+            </div>
+            <input type="range" min="0" max="100" step="1" value="45" id="mix" />
+            <div class="convention">
+              <label for="convention">Normal format</label
+              ><select id="convention">
+                <option value="gl">OpenGL (+Y)</option>
+                <option value="dx">DirectX (−Y)</option>
+              </select>
+            </div>
+          </section>
+          <section>
+            <h2>Geometry</h2>
+            <div class="field-pair">
+              <label
+                >Width<span class="number"
+                  ><input
+                    id="width"
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="any"
+                    value="160"
+                    required
+                  /><em>mm</em></span
+                ></label
+              >
+              <button
+                class="link icon"
+                id="lock"
+                aria-pressed="true"
+                aria-label="Lock aspect ratio"
+                title="Lock aspect ratio"
+              >
+                <i data-lucide="link-2"></i>
+              </button>
+              <label
+                >Height<span class="number"
+                  ><input
+                    id="height"
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="any"
+                    value="120"
+                    required
+                  /><em>mm</em></span
+                ></label
+              >
+            </div>
+            <div class="field-pair simple">
+              <label
+                >Relief depth<span class="number"
+                  ><input
+                    id="depth"
+                    type="number"
+                    min="0.1"
+                    max="500"
+                    step="any"
+                    value="32"
+                    required
+                  /><em>mm</em></span
+                ></label
+              >
+              <label
+                >Base thickness<span class="number"
+                  ><input
+                    id="base"
+                    type="number"
+                    min="0.1"
+                    max="500"
+                    step="any"
+                    value="3"
+                    required
+                  /><em>mm</em></span
+                ></label
+              >
+            </div>
+            <div class="polarity-label">Polarity</div>
+            <div class="polarity" role="group" aria-label="Relief polarity">
+              <button id="positive" aria-pressed="true"><i data-lucide="mountain"></i>Positive</button
+              ><button id="negative" aria-pressed="false">
+                <i data-lucide="flip-vertical-2"></i>Negative
+              </button>
+            </div>
+            <div class="resolution">
+              <label for="resolution">Mesh resolution</label
+              ><select id="resolution">
+                <option value="128">128 samples</option>
+                <option value="256" selected>256 samples</option>
+                <option value="512">512 samples</option>
+                <option value="1024">1024 samples</option>
+              </select>
+            </div>
+          </section>
+        </div>
+        <div class="export-panel">
+          <button id="export" disabled>
+            <i data-lucide="download"></i>Export STL<span>.stl</span>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <footer class="statusbar">
+      <span id="status" role="status"><i></i><span>Building preview…</span></span
+      ><span class="hints"><i data-lucide="mouse"></i>Drag to orbit<span>·</span>Scroll to zoom</span>
+    </footer>
+    <dialog id="guide">
+      <header>
+        <h2>Map guide</h2>
+        <button class="icon" id="close-help" aria-label="Close guide"><i data-lucide="x"></i></button>
+      </header>
+      <h3>Depth sets the shape</h3>
+      <p>
+        Use a greyscale image. White rises to the relief depth and black meets the base. Negative
+        reverses the heights.
+      </p>
+      <h3>Normals add surface detail</h3>
+      <p>
+        Use an RGB tangent-space normal map with blue facing out. Normal influence blends its slopes
+        into the depth surface. If grooves appear reversed, switch the normal format.
+      </p>
+      <h3>Preparing a pair</h3>
+      <p>
+        In Nano Banana, use the same reference, camera, crop and silhouette for both maps. Ask for unlit
+        data maps without shadows, text or perspective changes. Start with depth alone, then increase
+        normal influence while checking the model.
+      </p>
+      <p>
+        Either map also works alone. A normal-only reconstruction estimates relative height and scales
+        it to the selected depth.
+      </p>
+      <h3>Inspect and export</h3>
+      <p>
+        Drag to orbit, right-drag to pan and scroll to zoom. Mesh resolution sets the sample count on
+        the longest edge. STL coordinates use millimetres.
+      </p>
+    </dialog>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

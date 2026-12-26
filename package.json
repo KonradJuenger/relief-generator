@@ -1,0 +1,50 @@
+{
+  "name": "stratum-relief",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A desktop relief editor for turning depth and normal maps into solid STL models.",
+  "author": "KonradJuenger",
+  "license": "MIT",
+  "homepage": "https://github.com/KonradJuenger/relief-generator",
+  "repository": "github:KonradJuenger/relief-generator",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "start": "npm run build && electron .",
+    "test": "node --test",
+    "package": "npm run build && electron-builder --publish never"
+  },
+  "build": {
+    "appId": "studio.stratum.relief",
+    "productName": "Stratum",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "LICENSE"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.graphics-design",
+      "icon": "build/icon.png",
+      "identity": "-"
+    },
+    "artifactName": "Stratum-${version}-${os}-${arch}.${ext}"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "fast-png": "^8.0.0",
+    "lucide": "^1.96.0",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  }
+}

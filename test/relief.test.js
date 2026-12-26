@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRelief, binarySTL } from '../src/relief.js';
+
+const settings = {
+  width: 20,
+  height: 10,
+  depth: 4,
+  base: 2,
+  resolution: 41,
+  negative: false,
+  mix: 1,
+  flipGreen: false,
+};
+const depth = { width: 2, height: 2, channels: 1, data: Float32Array.of(0, 1, 0, 1) };
+function normal(nx, ny) {
+  const magnitude = Math.hypot(nx, ny, 1);
+  return {
+    width: 1,
+    height: 1,
+    channels: 3,
+    data: Float32Array.from([nx, ny, 1], (n) => (n / magnitude + 1) / 2),
+  };
+}
+const z = (mesh, x, y) => mesh.positions[(y * mesh.w + x) * 3 + 2];
+
+test('the STL has outward winding, exactly two faces per edge, and the specified millimetre bounds', () => {
+  const mesh = buildRelief({ depth }, settings);
+  const bytes = binarySTL(mesh),
+    view = new DataView(bytes);
+  const count = view.getUint32(80, true);
+  assert.equal(bytes.byteLength, 84 + 50 * count);
+  const edges = new Map();
+  let volume = 0;
+  const min = [Infinity, Infinity, Infinity],
+    max = min.map(() => -Infinity);
+  for (let i = 0; i < count; i++) {
+    const start = 84 + i * 50;
+    const read = (offset) => [0, 4, 8].map((n) => view.getFloat32(start + offset + n, true));
+    const [a, b, c] = [12, 24, 36].map(read);
+    assert.ok(Math.abs(Math.hypot(...read(0)) - 1) < 1e-5);
+    for (const [u, v] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ]) {
+      const first = u.join(','),
+        last = v.join(','),
+        forward = first < last;
+      const key = forward ? first + '|' + last : last + '|' + first;
+      const edge = edges.get(key) ?? { faces: 0, balance: 0 };
+      edge.faces++;
+      edge.balance += forward ? 1 : -1;
+      edges.set(key, edge);
+      u.forEach((value, k) => {
+        min[k] = Math.min(min[k], value);
+        max[k] = Math.max(max[k], value);
+      });
+    }
+    volume +=
+      (a[0] * (b[1] * c[2] - b[2] * c[1]) +
+        a[1] * (b[2] * c[0] - b[0] * c[2]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0])) /
+      6;
+  }
+  assert.deepEqual(min, [-10, -5, 0]);
+  assert.deepEqual(max, [10, 5, 6]);
+  assert.ok(Math.abs(volume - 800) < 1e-4);
+  for (const edge of edges.values()) assert.deepEqual(edge, { faces: 2, balance: 0 });
+});
+
+test('balanced depth and normal constraints reproduce a known ramp at every blend', () => {
+  for (const mix of [0, 0.5, 1]) {
+    const mesh = buildRelief({ depth, normal: normal(-0.2, 0) }, { ...settings, mix });
+    for (let x = 0; x < mesh.w; x++)
+      assert.ok(Math.abs(z(mesh, x, 7) - (2 + (4 * x) / (mesh.w - 1))) < 1e-4);
+  }
+});
+
+test('normal influence actually changes exported heights and interpolates continuously', () => {
+  const pair = { depth: { ...depth, data: new Float32Array(4).fill(0.5) }, normal: normal(-1, 0) };
+  const values = [0, 0.5, 1].map((mix) => z(buildRelief(pair, { ...settings, mix }), 40, 10));
+  // Analytic edge displacement for the screened one-dimensional ramp.
+  const step = settings.width / (settings.resolution - 1);
+  const screening = (step / (0.035 * settings.height)) ** 2;
+  const decay = (2 + screening - Math.sqrt(screening * (screening + 4))) / 2;
+  assert.ok(Math.abs(values[2] - values[0] - step / (screening + 1 - decay)) < 1e-4);
+  assert.ok(Math.abs(values[1] - (values[0] + values[2]) / 2) < 1e-5);
+});
+
+test('normal-only integration recovers a planar slope and respects both green conventions', () => {
+  for (const flipGreen of [true, false]) {
+    const mesh = buildRelief({ normal: normal(0, 0.35) }, { ...settings, flipGreen });
+    for (let y = 0; y < mesh.h; y++)
+      assert.ok(
+        Math.abs(z(mesh, 20, y) - (2 + 4 * (flipGreen ? 1 - y / (mesh.h - 1) : y / (mesh.h - 1)))) <
+          0.003,
+      );
+  }
+});
+
+test('flat maps stay planar and polarity mirrors the relief while retaining a solid base', () => {
+  const flat = buildRelief(
+    { normal: { width: 1, height: 1, channels: 3, data: [128 / 255, 128 / 255, 1] } },
+    settings,
+  );
+  assert.equal(flat.peak, settings.base);
+  const positive = buildRelief({ depth }, settings),
+    negative = buildRelief({ depth }, { ...settings, negative: true });
+  for (let i = 0; i < positive.w * positive.h; i++)
+    assert.ok(Math.abs(positive.positions[3 * i + 2] + negative.positions[3 * i + 2] - 8) < 1e-5);
+  assert.throws(() => buildRelief({}, settings));
+  assert.throws(() => buildRelief({ depth }, { ...settings, width: 0 }));
+});
