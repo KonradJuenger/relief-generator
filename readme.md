@@ -1,23 +1,23 @@
-# Stratum
+# Relief editor
 
-Stratum turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced mode accepts an object map and a tangent-space normal map.
+The editor turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced mode accepts an object map and a tangent-space normal map.
 
-![Stratum editing a portrait stamp](docs/workspace.png)
+![Portrait stamp in the editor](docs/workspace.png)
 
 ## Download
 
-On iPad or desktop, [open Stratum in your browser](https://konradjuenger.github.io/relief-generator/). Images and STL generation stay on your device. In iPad Safari, choose **Share → Add to Home Screen** for quick access.
+On iPad or desktop, [open the editor in your browser](https://konradjuenger.github.io/relief-generator/). Images and STL generation stay on your device. In iPad Safari, choose **Share → Add to Home Screen** for quick access.
 
 Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) or Intel (x64) from [GitHub Releases](https://github.com/KonradJuenger/relief-generator/releases/latest). These builds have no publisher certificate or Apple notarization. Development builds are available as artifacts in [GitHub Actions](https://github.com/KonradJuenger/relief-generator/actions/workflows/desktop.yml).
 
 ## Make a relief
 
-Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** to ask Gemini to bring the objects closer in depth, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into Stratum. This selector changes the prompt. The imported depth PNG supplies the shape.
+Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** (the default) to ask Gemini to bring the objects closer in depth, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into the editor. This selector changes the prompt. The imported depth PNG supplies the shape.
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
 2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
 3. Choose **Positive** to raise light areas, or **Negative** to recess them. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
-4. Choose 128, 256, 512 or 1024 samples along the longest edge. The shorter edge follows the physical aspect ratio. Check the actual bounds, triangle count and file size below the preview.
+4. The mesh defaults to 1024 samples along the longest edge. The resolution selector above Export supports up to 2048. A 2048 × 2048 binary STL is about 420 MB. The shorter edge follows the physical aspect ratio. Check the export bounds, triangle count and file size below the preview. The interactive view uses a lighter mesh at high resolutions.
 5. Select **Export STL**. The model includes side walls and a flat underside. STL stores coordinates without unit metadata, so select millimetres in your slicer or CAD importer.
 
 Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu offers isometric, top and front views. The corner brackets fit the model to the viewport.
@@ -36,7 +36,7 @@ The 3D preview shows the printable tool. The Depth and Normal tabs show the orig
 
 In **Advanced mode**, use **Copy object map prompt** with the original photo and accepted depth PNG. The resulting object map (clown pass) uses black for the background and one of seven distinct flat palette colors per visible layer. Load it as PNG and adjust **Scene compression**. At 0% the depth map keeps its original heights. Higher values move each layer into a shallower shared range while preserving variation inside it. The relief height still sets the physical limit. An aligned normal map can add small local changes within the object regions.
 
-Depth map height scales black through white into millimetres. Stratum smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness, normal format and mesh resolution are under Advanced settings.
+Depth map height scales black through white into millimetres. The editor smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness and normal format are under Advanced mode.
 
 ## Nano Banana prompts for a clay stamp
 
@@ -65,7 +65,7 @@ to describe those slopes. Each pixel must represent exactly one surface height.
 
 Keep the background uniform. Omit cast shadows, directional lighting, specular highlights,
 skin colour, pores, ink outlines, wood grain, text, rulers, borders, a handle and a backing
-plate. Stratum will build the backing and apply any mirroring or inversion. Return one
+plate. The editor will build the backing and apply any mirroring or inversion. Return one
 opaque, achromatic height-map image filling the canvas, without a mockup or legend.
 ```
 
@@ -97,7 +97,7 @@ Load the pair, select **OpenGL (+Y)** and start with **Normal blend** at zero. I
 
 ## Nano Banana prompts for an existing photograph
 
-Use this pair when the stamp should reproduce a particular photograph. Attach the original photo for the first prompt. Keep the output in the photograph’s original orientation and let Stratum handle mirroring and physical depth. A single photograph supports an estimate of visible shape, especially where lighting or occlusion hides detail.
+Use this pair when the stamp should reproduce a particular photograph. Attach the original photo for the first prompt. Keep the output in the photograph’s original orientation and let the editor handle mirroring and physical depth. A single photograph supports an estimate of visible shape, especially where lighting or occlusion hides detail.
 
 ### 1. Estimate depth in the original camera view
 

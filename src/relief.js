@@ -221,7 +221,7 @@ export function buildRelief(maps, settings) {
     ![width, height, depth, base].every((v) => Number.isFinite(v) && v > 0) ||
     !Number.isInteger(resolution) ||
     resolution < 2 ||
-    resolution > 1024
+    resolution > 2048
   )
     throw new Error('Invalid mesh dimensions.');
   const largest = Math.max(width, height);
@@ -275,8 +275,12 @@ export function buildRelief(maps, settings) {
       positions[i * 3 + 2] = z;
       peak = Math.max(peak, z);
       if (x + 1 < w && y + 1 < h) {
-        indices.set([i, i + w, i + 1, i + 1, i + w, i + w + 1], at);
-        at += 6;
+        indices[at++] = i;
+        indices[at++] = i + w;
+        indices[at++] = i + 1;
+        indices[at++] = i + 1;
+        indices[at++] = i + w;
+        indices[at++] = i + w + 1;
       }
     }
   }
@@ -295,7 +299,7 @@ export function binarySTL({ positions, indices }) {
   const count = indices.length / 3;
   const buffer = new ArrayBuffer(84 + 50 * count);
   const view = new DataView(buffer);
-  new Uint8Array(buffer).set(new TextEncoder().encode('Stratum relief | millimetres'));
+  new Uint8Array(buffer).set(new TextEncoder().encode('Relief | millimetres'));
   view.setUint32(80, count, true);
   let cursor = 84;
   function float(value) {
@@ -319,7 +323,8 @@ export function binarySTL({ positions, indices }) {
     float(nx / length);
     float(ny / length);
     float(nz / length);
-    for (const v of [a, b, c]) {
+    for (let vertex = 0; vertex < 3; vertex++) {
+      const v = 3 * indices[i + vertex];
       float(positions[v]);
       float(positions[v + 1]);
       float(positions[v + 2]);

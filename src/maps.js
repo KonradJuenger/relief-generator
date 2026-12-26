@@ -23,7 +23,7 @@ export async function decodeMap(blob, name, kind) {
   try {
     const sourceWidth = bitmap.width,
       sourceHeight = bitmap.height;
-    const scale = Math.min(1, 1024 / Math.max(sourceWidth, sourceHeight));
+    const scale = Math.min(1, 2048 / Math.max(sourceWidth, sourceHeight));
     const width = Math.max(1, Math.round(sourceWidth * scale)),
       height = Math.max(1, Math.round(sourceHeight * scale));
     const { canvas, ctx } = bitmapCanvas(bitmap, width, height);

@@ -60,9 +60,8 @@ function surfaceColors(mesh) {
 }
 
 export class Viewer {
-  constructor(host, axis) {
+  constructor(host) {
     this.host = host;
-    this.axis = axis;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.append(this.renderer.domElement);
@@ -148,11 +147,6 @@ export class Viewer {
     this.frame = { width: extent(right), height: extent(up) };
     this.layout();
   }
-  zoom(by) {
-    this.camera.zoom = THREE.MathUtils.clamp(this.camera.zoom * by, 0.25, 12);
-    this.camera.updateProjectionMatrix();
-    this.draw();
-  }
   layout() {
     const { clientWidth: w, clientHeight: h } = this.host;
     if (!w || !h || !this.mesh) return;
@@ -168,18 +162,5 @@ export class Viewer {
   }
   draw() {
     this.renderer.render(this.scene, this.camera);
-    const origin = new THREE.Vector3().project(this.camera);
-    ['x', 'y', 'z'].forEach((label, i) => {
-      const p = new THREE.Vector3().setComponent(i, 1).project(this.camera).sub(origin);
-      const k = (this.camera.top * 22) / this.camera.zoom;
-      const x = (p.x * k * this.host.clientWidth) / Math.max(1, this.host.clientHeight),
-        y = -p.y * k;
-      const line = this.axis.querySelector('#axis-' + label);
-      line.setAttribute('x2', 32 + x);
-      line.setAttribute('y2', 33 + y);
-      const text = line.nextElementSibling;
-      text.setAttribute('x', 32 + x * 1.35);
-      text.setAttribute('y', 36 + y * 1.35);
-    });
   }
 }

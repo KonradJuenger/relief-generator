@@ -24,7 +24,7 @@ function openWindow() {
     height: 900,
     minWidth: 820,
     minHeight: 610,
-    title: 'Stratum',
+    title: 'Relief editor',
     backgroundColor: '#f6f6f4',
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true },

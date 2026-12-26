@@ -5,11 +5,7 @@ import {
   CircleHelp,
   Box,
   ChevronDown,
-  Minus,
-  Plus,
   Scan,
-  Triangle,
-  HardDrive,
   Image,
   Layers,
   Upload,
@@ -17,8 +13,6 @@ import {
   Link2,
   Unlink2,
   FlipVertical2,
-  Download,
-  Mouse,
 } from 'lucide';
 import { Viewer } from './viewer.js';
 import { decodeMap } from './maps.js';
@@ -30,11 +24,7 @@ const icons = {
   CircleHelp,
   Box,
   ChevronDown,
-  Minus,
-  Plus,
   Scan,
-  Triangle,
-  HardDrive,
   Image,
   Layers,
   Upload,
@@ -42,15 +32,13 @@ const icons = {
   Link2,
   Unlink2,
   FlipVertical2,
-  Download,
-  Mouse,
 };
 const $ = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
 createIcons({ icons });
 let viewer;
 try {
-  viewer = new Viewer($('viewport'), $('axes'));
+  viewer = new Viewer($('viewport'));
 } catch (error) {
   console.warn('3D preview unavailable', error);
 }
@@ -61,7 +49,7 @@ const defaults = {
   depth: 5,
   normalDepth: 4,
   base: 3,
-  resolution: 256,
+  resolution: 1024,
   mix: 0.5,
   compression: 0.75,
   negative: false,
@@ -110,7 +98,6 @@ function displayTab(next = tab) {
   } else viewer?.layout();
   document.querySelector('.view-select').hidden = !model || !viewer;
   document.querySelector('.view-tools').hidden = !model || !viewer;
-  $('axes').hidden = !model || !viewer || !hasMaps();
   const notice = !hasMaps()
     ? 'Add a depth map or normal map to build a relief.'
     : model && !viewer
@@ -145,7 +132,6 @@ function refresh() {
   $('project').textContent = example
     ? 'Portrait stamp'
     : (maps.depth || maps.normal)?.name.replace(/\.[^.]+$/, '') || 'Untitled relief';
-  $('project-type').textContent = example ? 'Example stamp' : hasMaps() ? 'Local model' : '';
   const ratioMap = maps.depth || maps.normal;
   $('image-ratio').disabled = !ratioMap;
   $('image-ratio').title = ratioMap
@@ -253,10 +239,10 @@ worker.onmessage = async ({ data }) => {
   }
   mesh = data.mesh;
   viewer?.setMesh(mesh);
-  const triangles = mesh.indices.length / 3,
+  const triangles = data.triangles,
     bytes = 84 + 50 * triangles;
-  $('bounds').textContent = [mesh.width, mesh.height, mesh.peak].map(format).join(' × ') + ' mm';
-  $('triangles').textContent = triangles.toLocaleString('en-US');
+  $('bounds').textContent = [mesh.width, mesh.height, data.peak].map(format).join(' × ') + ' mm';
+  $('triangles').textContent = triangles.toLocaleString('en-US') + ' triangles';
   $('file-size').textContent =
     bytes >= 1e6 ? (bytes / 1e6).toFixed(2) + ' MB' : (bytes / 1000).toFixed(1) + ' kB';
   const mismatch = aspectMismatch(maps.depth, maps.normal);
@@ -471,8 +457,6 @@ $('camera').onchange = () => viewer?.fit($('camera').value);
 $('viewport').addEventListener('pointermove', (e) => {
   if (e.buttons === 1) $('camera').value = 'orbit';
 });
-$('in').onclick = () => viewer?.zoom(1.2);
-$('out').onclick = () => viewer?.zoom(1 / 1.2);
 $('fit').onclick = () => {
   viewer?.fit();
   $('camera').value = 'iso';

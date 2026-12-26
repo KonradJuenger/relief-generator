@@ -1,6 +1,6 @@
 {
-  "name": "stratum-relief",
-  "version": "0.3.0",
+  "name": "relief-generator",
+  "version": "0.3.1",
   "private": true,
   "description": "A desktop relief editor for turning depth and normal maps into solid STL models.",
   "author": "KonradJuenger",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "studio.stratum.relief",
-    "productName": "Stratum",
+    "productName": "Relief Editor",
     "directories": {
       "output": "release"
     },
@@ -28,16 +28,14 @@
       "LICENSE"
     ],
     "win": {
-      "target": "nsis",
-      "icon": "build/icon.ico"
+      "target": "nsis"
     },
     "mac": {
       "target": "dmg",
       "category": "public.app-category.graphics-design",
-      "icon": "build/icon.png",
       "identity": "-"
     },
-    "artifactName": "Stratum-${version}-${os}-${arch}.${ext}"
+    "artifactName": "Relief-Editor-${version}-${os}-${arch}.${ext}"
   },
   "devDependencies": {
     "electron": "^45.8.2",

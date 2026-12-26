@@ -7,35 +7,24 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*;"
     />
-    <title>Stratum · Relief generator</title>
-    <link rel="icon" href="/src/assets/mark.svg" type="image/svg+xml" />
+    <title>Relief editor</title>
   </head>
   <body>
-    <header class="appbar">
-      <div class="brand">
-        <img src="/src/assets/mark.svg" alt="" /><b>Stratum</b><span>Relief generator</span>
-      </div>
-      <div class="header-actions">
-        <button id="example" class="quiet"><i data-lucide="mountain"></i>Load example</button>
-        <span class="divider"></span
-        ><button
-          id="help"
-          class="icon"
-          aria-label="Map and navigation guide"
-          title="Map and navigation guide"
-        >
-          <i data-lucide="circle-help"></i>
-        </button>
-      </div>
-    </header>
     <main>
       <section class="workspace" aria-label="Relief preview">
         <header class="workspace-head">
-          <div class="project-name">
-            <span class="project-mark"></span>
-            <h1 id="project">Portrait stamp</h1>
+          <h1 id="project">Portrait stamp</h1>
+          <div class="header-actions">
+            <button id="example" class="quiet">Example</button>
+            <button
+              id="help"
+              class="icon"
+              aria-label="Map and navigation guide"
+              title="Map and navigation guide"
+            >
+              <i data-lucide="circle-help"></i>
+            </button>
           </div>
-          <span class="source-note" id="project-type">Example stamp</span>
         </header>
         <div class="stage" id="stage">
           <div class="viewport" id="viewport" aria-label="Interactive 3D model"></div>
@@ -54,47 +43,26 @@
             ><i data-lucide="chevron-down"></i>
           </div>
           <div class="stage-message" id="stage-message" hidden></div>
-          <svg id="axes" class="axes" width="72" height="66" viewBox="0 0 72 66" aria-hidden="true">
-            <line x1="32" y1="33" id="axis-x" />
-            <text>X</text>
-            <line x1="32" y1="33" id="axis-y" />
-            <text>Y</text>
-            <line x1="32" y1="33" id="axis-z" />
-            <text>Z</text>
-            <circle cx="32" cy="33" r="2.5" />
-          </svg>
           <div class="view-tools floating">
-            <button class="icon" id="out" title="Zoom out" aria-label="Zoom out">
-              <i data-lucide="minus"></i>
-            </button>
-            <button class="icon" id="in" title="Zoom in" aria-label="Zoom in">
-              <i data-lucide="plus"></i></button
-            ><span class="divider"></span>
             <button class="icon" id="fit" title="Fit model" aria-label="Fit model">
               <i data-lucide="scan"></i>
             </button>
           </div>
         </div>
-        <footer class="metrics">
-          <div>
-            <span><i data-lucide="box"></i>Bounds</span><strong id="bounds">—</strong>
-          </div>
-          <div>
-            <span><i data-lucide="triangle"></i>Triangles</span><strong id="triangles">—</strong>
-          </div>
-          <div>
-            <span><i data-lucide="hard-drive"></i>STL size</span><strong id="file-size">—</strong>
-          </div>
+        <footer class="metrics" aria-label="Export dimensions, triangle count, and file size">
+          <span id="bounds" title="STL dimensions">—</span>
+          <span id="triangles" title="Triangle count">—</span>
+          <span id="file-size" title="Binary STL size">—</span>
+          <span id="status" role="status"><i></i><span>Building preview…</span></span>
         </footer>
       </section>
       <aside aria-label="Model settings">
         <div class="inspector">
           <section>
-            <h2>Photo to stamp</h2>
-            <label for="photo-style">Photo style</label>
+            <h2><label for="photo-style">Photo style</label></h2>
             <select id="photo-style">
               <option value="raw">Same as photo</option>
-              <option value="compressed">Depth compressed</option>
+              <option value="compressed" selected>Depth compressed</option>
               <option value="isolated">Isolated and refined</option>
             </select>
             <div class="prompt-actions">
@@ -269,29 +237,25 @@
                   <option value="dx">DirectX (−Y)</option>
                 </select>
               </div>
-              <div class="resolution">
-                <label for="resolution">Mesh resolution</label
-                ><select id="resolution">
-                  <option value="128">128 samples</option>
-                  <option value="256" selected>256 samples</option>
-                  <option value="512">512 samples</option>
-                  <option value="1024">1024 samples</option>
-                </select>
-              </div>
             </details>
           </section>
         </div>
         <div class="export-panel">
-          <button id="export" disabled>
-            <i data-lucide="download"></i>Export STL<span>.stl</span>
-          </button>
+          <div class="resolution">
+            <label for="resolution">Mesh resolution</label
+            ><select id="resolution">
+              <option value="128">128 samples</option>
+              <option value="256">256 samples</option>
+              <option value="512">512 samples</option>
+              <option value="1024" selected>1024 samples</option>
+              <option value="1536">1536 samples</option>
+              <option value="2048">2048 samples</option>
+            </select>
+          </div>
+          <button id="export" disabled>Export STL</button>
         </div>
       </aside>
     </main>
-    <footer class="statusbar">
-      <span id="status" role="status"><i></i><span>Building preview…</span></span
-      ><span class="hints"><i data-lucide="mouse"></i>Drag to orbit<span>·</span>Scroll to zoom</span>
-    </footer>
     <dialog id="guide">
       <header>
         <h2>Map guide</h2>
