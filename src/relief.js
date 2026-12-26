@@ -25,40 +25,58 @@ function read(map, x, y, w, h, channel = 0) {
   );
 }
 
-function integrate(maps, settings, w, h) {
-  const { depth, normal } = maps;
-  const field = new Float32Array(w * h);
-  const active = normal && (!depth || settings.mix > 0);
-  const sx = active && new Float32Array(w * h);
-  const sy = active && new Float32Array(w * h);
+// Filter encoded vectors before dividing by Z so noisy grazing normals cannot
+// dominate the reconstruction. Cache the filtered source across slider edits.
+const filtered = new WeakMap();
+function smoothNormals(map) {
+  if (filtered.has(map)) return filtered.get(map);
+  const { width, height, channels } = map;
+  let input = map.data;
+  for (const horizontal of [true, false]) {
+    const output = new Float32Array(input.length);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        for (let k = -2; k <= 2; k++) {
+          const xx = horizontal ? Math.max(0, Math.min(width - 1, x + k)) : x;
+          const yy = horizontal ? y : Math.max(0, Math.min(height - 1, y + k));
+          const weight = (k === 0 ? 6 : Math.abs(k) === 1 ? 4 : 1) / 16;
+          for (let c = 0; c < 3; c++)
+            output[(y * width + x) * channels + c] += weight * input[(yy * width + xx) * channels + c];
+        }
+      }
+    input = output;
+  }
+  const result = { ...map, data: input };
+  filtered.set(map, result);
+  return result;
+}
+
+function integrate(normal, settings, w, h) {
+  const sx = new Float32Array(w * h),
+    sy = new Float32Array(w * h);
   const dx = settings.width / (w - 1),
     dy = settings.height / (h - 1);
-  for (let y = 0, i = 0; y < h; y++) {
+  for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
-      if (depth) field[i] = read(depth, x, y, w, h);
-      if (!active) continue;
-      const nz = Math.max(0.08, read(normal, x, y, w, h, 2) * 2 - 1);
+      const nz = Math.max(0.15, read(normal, x, y, w, h, 2) * 2 - 1);
       const slope = (channel) => {
-        const value = read(normal, x, y, w, h, channel);
-        // Treat both central 8-bit codes as a flat tangent.
-        return Math.abs(value - 0.5) <= 0.5 / 255 + 1e-7 ? 0 : (2 * value - 1) / nz;
+        const component = read(normal, x, y, w, h, channel) * 2 - 1;
+        return Math.abs(component) <= 1 / 255 + 1e-6 ? 0 : component / nz;
       };
-      sx[i] = (-slope(0) * dx) / settings.depth;
-      sy[i] = (slope(1) * (settings.flipGreen ? -1 : 1) * dy) / settings.depth;
+      sx[i] = -slope(0) * dx;
+      sy[i] = slope(1) * dy * (settings.flipGreen ? -1 : 1);
     }
-  }
-  if (!active) return field;
+  return solveSlopes(sx, sy, dx, dy, w, h);
+}
 
-  // Minimize squared edge-slope errors. A position constraint anchors paired
-  // maps to depth at long wavelengths. Free edges avoid a periodic seam.
-  const length = Math.min(settings.width, settings.height) * 0.035;
-  const anchor = depth ? 1 / (length * length) : 0;
+// Average slopes before each coarsening step. Sampling isolated source pixels
+// at coarse levels would turn tiny normal-map errors into broad height changes.
+function solveSlopes(sx, sy, dx, dy, w, h) {
   const wx = 1 / (dx * dx),
     wy = 1 / (dy * dy);
-  const rhs = new Float32Array(field.length);
+  const rhs = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++) {
     for (let x = 0; x < w; x++, i++) {
-      rhs[i] += anchor * field[i];
       if (x + 1 < w) {
         const edge = (sx[i] + sx[i + 1]) * 0.5 * wx;
         rhs[i] -= edge;
@@ -71,11 +89,25 @@ function integrate(maps, settings, w, h) {
       }
     }
   }
-  const solution = new Float32Array(field.length);
+  const solution = new Float32Array(w * h);
   if (Math.max(w, h) > 24) {
     const cw = Math.max(2, Math.ceil(w / 2)),
       ch = Math.max(2, Math.ceil(h / 2));
-    const coarse = integrate(maps, { ...settings, mix: 1 }, cw, ch);
+    const rx = (w - 1) / (cw - 1),
+      ry = (h - 1) / (ch - 1);
+    const coarseX = new Float32Array(cw * ch),
+      coarseY = new Float32Array(cw * ch);
+    for (let y = 0, i = 0; y < ch; y++)
+      for (let x = 0; x < cw; x++, i++) {
+        for (const oy of [-0.25, 0.25])
+          for (const ox of [-0.25, 0.25]) {
+            const px = Math.max(0, Math.min(w - 1, (x + ox) * rx));
+            const py = Math.max(0, Math.min(h - 1, (y + oy) * ry));
+            coarseX[i] += 0.25 * rx * sample(sx, w, h, px, py);
+            coarseY[i] += 0.25 * ry * sample(sy, w, h, px, py);
+          }
+      }
+    const coarse = solveSlopes(coarseX, coarseY, dx * rx, dy * ry, cw, ch);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         solution[y * w + x] = sample(
@@ -86,15 +118,13 @@ function integrate(maps, settings, w, h) {
           (y * (ch - 1)) / (h - 1),
         );
       }
-  } else {
-    solution.set(field);
   }
-  const sweeps = Math.max(w, h) <= 24 ? 100 : 32;
+  const sweeps = Math.max(w, h) <= 24 ? 480 : 32;
   for (let pass = 0; pass < sweeps; pass++) {
     for (let y = 0, i = 0; y < h; y++) {
       for (let x = 0; x < w; x++, i++) {
         let sum = rhs[i],
-          weight = anchor;
+          weight = 0;
         if (x > 0) {
           sum += wx * solution[i - 1];
           weight += wx;
@@ -115,10 +145,6 @@ function integrate(maps, settings, w, h) {
       }
     }
   }
-  if (depth && settings.mix < 1) {
-    for (let i = 0; i < field.length; i++)
-      solution[i] = field[i] + settings.mix * (solution[i] - field[i]);
-  }
   return solution;
 }
 
@@ -135,18 +161,21 @@ export function buildRelief(maps, settings) {
   const largest = Math.max(width, height);
   const w = Math.max(2, Math.round(((resolution - 1) * width) / largest) + 1);
   const h = Math.max(2, Math.round(((resolution - 1) * height) / largest) + 1);
-  const field = integrate(maps, settings, w, h);
-  let min = 0,
-    span = 1;
-  if (!maps.depth) {
-    min = Infinity;
-    let max = -Infinity;
-    for (const z of field) {
-      min = Math.min(min, z);
-      max = Math.max(max, z);
+  const mix = maps.normal ? (maps.depth ? settings.mix : 1) : 0;
+  const normalDepth = settings.normalDepth ?? depth;
+  if (!Number.isFinite(mix) || mix < 0 || mix > 1 || !Number.isFinite(normalDepth) || normalDepth <= 0)
+    throw new Error('Invalid map blend or height.');
+  const field = mix > 0 ? integrate(smoothNormals(maps.normal), settings, w, h) : null;
+  let min = Infinity,
+    max = -Infinity;
+  if (field)
+    for (const v of field) {
+      min = Math.min(min, v);
+      max = Math.max(max, v);
     }
-    span = max - min || 1;
-  }
+  // Avoid stretching sub-quantization ripple across the entire stamp depth.
+  const span = Math.max(max - min, largest * 0.0005);
+  const range = (1 - mix) * depth + mix * normalDepth;
   const ring = [];
   for (let y = 0; y < h; y++) ring.push(y * w);
   for (let x = 1; x < w; x++) ring.push((h - 1) * w + x);
@@ -160,9 +189,11 @@ export function buildRelief(maps, settings) {
     at = 0;
   for (let y = 0, i = 0; y < h; y++) {
     for (let x = 0; x < w; x++, i++) {
-      const source = settings.mirror ? y * w + (w - 1 - x) : i;
-      const t = Math.max(0, Math.min(1, (field[source] - min) / span));
-      const z = base + depth * (negative ? 1 - t : t);
+      const col = settings.mirror ? w - 1 - x : x;
+      const imageHeight = mix < 1 ? read(maps.depth, col, y, w, h) * depth : 0;
+      const normalHeight = field ? ((field[y * w + col] - min) / span) * normalDepth : 0;
+      const blended = (1 - mix) * imageHeight + mix * normalHeight;
+      const z = base + (negative ? range - blended : blended);
       positions[i * 3] = width * (x / (w - 1) - 0.5);
       positions[i * 3 + 1] = height * (0.5 - y / (h - 1));
       positions[i * 3 + 2] = z;

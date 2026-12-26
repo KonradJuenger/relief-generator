@@ -118,16 +118,9 @@
               hidden
             />
             <div class="blend">
-              <label for="mix">Normal influence</label><output for="mix" id="mix-value">45%</output>
+              <label for="mix">Normal blend</label><output for="mix" id="mix-value">50%</output>
             </div>
-            <input type="range" min="0" max="100" step="1" value="45" id="mix" />
-            <div class="convention">
-              <label for="convention">Normal format</label
-              ><select id="convention">
-                <option value="gl">OpenGL (+Y)</option>
-                <option value="dx">DirectX (−Y)</option>
-              </select>
-            </div>
+            <input type="range" min="0" max="100" step="1" value="50" id="mix" />
           </section>
           <section>
             <div class="geometry-head">
@@ -173,27 +166,27 @@
             </div>
             <div class="field-pair simple">
               <label
-                >Relief depth<span class="number"
+                >Depth map height<span class="number"
                   ><input
                     id="depth"
                     type="number"
                     min="0.1"
                     max="500"
                     step="any"
-                    value="2"
+                    value="5"
                     required
                   /><em>mm</em></span
                 ></label
               >
               <label
-                >Base thickness<span class="number"
+                >Normal height<span class="number"
                   ><input
-                    id="base"
+                    id="normalDepth"
                     type="number"
                     min="0.1"
                     max="500"
                     step="any"
-                    value="3"
+                    value="4"
                     required
                   /><em>mm</em></span
                 ></label
@@ -209,15 +202,38 @@
             <label class="mirror"
               ><input type="checkbox" id="mirror" checked />Mirror for stamping</label
             >
-            <div class="resolution">
-              <label for="resolution">Mesh resolution</label
-              ><select id="resolution">
-                <option value="128">128 samples</option>
-                <option value="256" selected>256 samples</option>
-                <option value="512">512 samples</option>
-                <option value="1024">1024 samples</option>
-              </select>
-            </div>
+            <details class="advanced">
+              <summary>Advanced settings</summary>
+              <label
+                >Base thickness<span class="number"
+                  ><input
+                    id="base"
+                    type="number"
+                    min="0.1"
+                    max="500"
+                    step="any"
+                    value="3"
+                    required
+                  /><em>mm</em></span
+                ></label
+              >
+              <div class="convention">
+                <label for="convention">Normal format</label
+                ><select id="convention">
+                  <option value="gl">OpenGL (+Y)</option>
+                  <option value="dx">DirectX (−Y)</option>
+                </select>
+              </div>
+              <div class="resolution">
+                <label for="resolution">Mesh resolution</label
+                ><select id="resolution">
+                  <option value="128">128 samples</option>
+                  <option value="256" selected>256 samples</option>
+                  <option value="512">512 samples</option>
+                  <option value="1024">1024 samples</option>
+                </select>
+              </div>
+            </details>
           </section>
         </div>
         <div class="export-panel">
@@ -243,8 +259,9 @@
       </p>
       <h3>Normals add surface detail</h3>
       <p>
-        Use an RGB tangent-space normal map with blue facing out. Normal influence blends its slopes
-        into the depth surface. If grooves appear reversed, switch the normal format.
+        Use an RGB tangent-space normal map with blue facing out. The app smooths these directions and
+        reconstructs an independent height surface. Set its height in millimetres. Normal blend sets its
+        share of the final shape.
       </p>
       <h3>Preparing a pair</h3>
       <p>

@@ -1,6 +1,6 @@
 # Stratum
 
-Stratum turns a depth map, a tangent-space normal map, or a registered pair into a solid binary STL for a clay stamp. The desktop editor runs locally on Windows and macOS. The bundled portrait example starts with a 40 × 40 mm footprint, 2 mm of available relief and a 3 mm backing. These are adjustable starting dimensions for a trial impression.
+Stratum turns a depth map, a tangent-space normal map, or a registered pair into a solid binary STL for a clay stamp. The desktop editor runs locally on Windows and macOS. The bundled portrait example starts with a 40 × 40 mm footprint, 5 mm of depth-map height, 4 mm of normal-map height and a 3 mm backing. These are adjustable starting dimensions for a trial impression.
 
 ![Stratum editing a portrait stamp](docs/workspace.png)
 
@@ -13,8 +13,8 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 ## Make a relief
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
-2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. **Relief depth** controls the height range. **Base thickness** adds solid material beneath the lowest possible point.
-3. Choose **Positive** to raise light areas, or **Negative** to recess them. With both maps loaded, adjust **Normal influence** while inspecting the 3D model.
+2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
+3. Choose **Positive** to raise light areas, or **Negative** to recess them. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
 4. Choose 128, 256, 512 or 1024 samples along the longest edge. The shorter edge follows the physical aspect ratio. Check the actual bounds, triangle count and file size below the preview.
 5. Select **Export STL**. The model includes side walls and a flat underside. STL stores coordinates without unit metadata, so select millimetres in your slicer or CAD importer.
 
@@ -32,7 +32,7 @@ The 3D preview shows the printable tool. The Depth and Normal tabs show the orig
 
 ## Using both maps
 
-Depth determines the overall shape. A normal map describes surface orientation and can reveal grooves or ridges that are faint in the depth image. Stratum converts normals to slopes and fits a height field to those slopes while anchoring it to the supplied depth. Zero normal influence reproduces depth alone. At full influence the depth map still anchors broad features. With only normals, Stratum estimates relative height and scales the result across the selected relief depth. The depth-and-normal principle is described by [Nehab et al.](https://gfx.cs.princeton.edu/pubs/Nehab_2005_ECP/index.php).
+Depth map height scales black through white into millimetres. Stratum smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness, normal format and mesh resolution are under Advanced settings.
 
 ## Nano Banana prompts for a clay stamp
 
@@ -89,7 +89,7 @@ Return only the opaque RGB normal-map image. Omit lighting, albedo, shadows, tex
 frames, a comparison panel and any mirror or polarity change.
 ```
 
-Load the pair, select **OpenGL (+Y)** and start with **Normal influence** at zero. Increase it while inspecting the eyes and silhouette. If an edge appears twice or a feature drifts, lower the influence or use depth alone. **DirectX (−Y)** is available for maps made with the opposite green-channel convention.
+Load the pair, select **OpenGL (+Y)** and start with **Normal blend** at zero. Increase it while inspecting the eyes and silhouette. If an edge appears twice or a feature drifts, lower the influence or use depth alone. **DirectX (−Y)** is available for maps made with the opposite green-channel convention.
 
 ## Nano Banana prompts for an existing photograph
 

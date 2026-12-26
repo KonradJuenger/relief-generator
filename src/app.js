@@ -58,10 +58,11 @@ const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'modu
 const defaults = {
   width: 40,
   height: 40,
-  depth: 2,
+  depth: 5,
+  normalDepth: 4,
   base: 3,
   resolution: 256,
-  mix: 0.45,
+  mix: 0.5,
   negative: false,
   mirror: true,
   flipGreen: false,
@@ -81,7 +82,7 @@ let mapsChanged = true,
   loading = 0;
 const serial = { depth: 0, normal: 0 };
 const kinds = ['depth', 'normal'];
-const numeric = ['width', 'height', 'depth', 'base'];
+const numeric = ['width', 'height', 'depth', 'normalDepth', 'base'];
 const format = (n) => Number(n.toFixed(2)).toLocaleString('en-US');
 const hasMaps = () => Boolean(maps.depth || maps.normal);
 const valid = () => numeric.every((id) => $(id).validity.valid);
@@ -151,7 +152,17 @@ function refresh() {
   $('mix').value = Math.round(influence * 100);
   $('mix').style.setProperty('--progress', $('mix').value + '%');
   $('mix-value').value = $('mix').value + '%';
-  $('mix').disabled = !(maps.depth && maps.normal);
+  const paired = Boolean(maps.depth && maps.normal);
+  $('mix').hidden = !paired;
+  document.querySelector('.blend').hidden = !paired;
+  for (const [id, source] of [
+    ['depth', 'depth'],
+    ['normalDepth', 'normal'],
+  ]) {
+    $(id).disabled = !maps[source];
+    $(id).closest('label').hidden = !maps[source];
+  }
+  $('convention').closest('div').hidden = !maps.normal;
   $('convention').disabled = !maps.normal;
   $('convention').value = settings.flipGreen ? 'dx' : 'gl';
   $('positive').setAttribute('aria-pressed', String(!settings.negative));

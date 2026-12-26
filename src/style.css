@@ -813,3 +813,20 @@ dialog p {
     padding: 0 12px;
   }
 }
+.advanced {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.advanced summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.advanced[open] > :not(summary) {
+  display: flex;
+  margin-top: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.advanced .number {
+  width: 90px;
+}

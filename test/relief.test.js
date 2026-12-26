@@ -90,15 +90,31 @@ test('balanced depth and normal constraints reproduce a known ramp at every blen
   }
 });
 
-test('normal influence actually changes exported heights and interpolates continuously', () => {
-  const pair = { depth: { ...depth, data: new Float32Array(4).fill(0.5) }, normal: normal(-1, 0) };
-  const values = [0, 0.5, 1].map((mix) => z(buildRelief(pair, { ...settings, mix }), 40, 10));
-  // Analytic edge displacement for the screened one-dimensional ramp.
-  const step = settings.width / (settings.resolution - 1);
-  const screening = (step / (0.035 * settings.height)) ** 2;
-  const decay = (2 + screening - Math.sqrt(screening * (screening + 4))) / 2;
-  assert.ok(Math.abs(values[2] - values[0] - step / (screening + 1 - decay)) < 1e-4);
-  assert.ok(Math.abs(values[1] - (values[0] + values[2]) / 2) < 1e-5);
+test('five and four millimetre surfaces blend pointwise, with independent endpoints', () => {
+  const pair = { depth, normal: normal(1, 0) };
+  const options = { ...settings, depth: 5, normalDepth: 4 };
+  const image = buildRelief({ depth }, options),
+    inferred = buildRelief({ normal: pair.normal }, options);
+  assert.equal(image.peak, 7);
+  assert.equal(inferred.peak, 6);
+  for (const mix of [0, 0.25, 0.5, 1]) {
+    const mesh = buildRelief(pair, { ...options, mix });
+    for (let i = 2; i < mesh.w * mesh.h * 3; i += 3)
+      assert.ok(
+        Math.abs(mesh.positions[i] - ((1 - mix) * image.positions[i] + mix * inferred.positions[i])) <
+          1e-5,
+      );
+  }
+});
+
+test('alternating normal noise on a tilted plane retains a smooth interior', () => {
+  const noisy = { width: 41, height: 21, channels: 3, data: new Float32Array(41 * 21 * 3) };
+  for (let y = 0; y < 21; y++)
+    for (let x = 0; x < 41; x++)
+      noisy.data.set([0.6 + 0.15 * ((x + y) % 2 ? 1 : -1), 0.5, 1], (41 * y + x) * 3);
+  const mesh = buildRelief({ normal: noisy }, settings);
+  for (let x = 5; x < 35; x++)
+    assert.ok(Math.abs(z(mesh, x - 1, 10) - 2 * z(mesh, x, 10) + z(mesh, x + 1, 10)) < 0.002);
 });
 
 test('normal-only integration recovers a planar slope and respects both green conventions', () => {
