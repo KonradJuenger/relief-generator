@@ -160,7 +160,8 @@ export function buildRelief(maps, settings) {
     at = 0;
   for (let y = 0, i = 0; y < h; y++) {
     for (let x = 0; x < w; x++, i++) {
-      const t = Math.max(0, Math.min(1, (field[i] - min) / span));
+      const source = settings.mirror ? y * w + (w - 1 - x) : i;
+      const t = Math.max(0, Math.min(1, (field[source] - min) / span));
       const z = base + depth * (negative ? 1 - t : t);
       positions[i * 3] = width * (x / (w - 1) - 0.5);
       positions[i * 3 + 1] = height * (0.5 - y / (h - 1));

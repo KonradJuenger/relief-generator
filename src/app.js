@@ -22,8 +22,8 @@ import {
 } from 'lucide';
 import { Viewer } from './viewer.js';
 import { decodeMap } from './maps.js';
-import exampleDepth from './assets/alpine-depth.png';
-import exampleNormal from './assets/alpine-normal.png';
+import exampleDepth from './assets/cameo-depth.png';
+import exampleNormal from './assets/cameo-normal.png';
 
 const icons = {
   Mountain,
@@ -56,20 +56,21 @@ try {
 }
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const defaults = {
-  width: 160,
-  height: 120,
-  depth: 32,
+  width: 40,
+  height: 40,
+  depth: 2,
   base: 3,
   resolution: 256,
   mix: 0.45,
   negative: false,
+  mirror: true,
   flipGreen: false,
 };
 const settings = { ...defaults };
 let maps = { depth: null, normal: null };
 let example = false,
   locked = true,
-  aspect = 4 / 3,
+  aspect = 1,
   tab = 'model',
   revision = 0,
   mesh = null,
@@ -131,9 +132,21 @@ function refresh() {
     row.querySelector('.remove').hidden = !map;
   }
   $('project').textContent = example
-    ? 'Alpine ridge'
+    ? 'Portrait stamp'
     : (maps.depth || maps.normal)?.name.replace(/\.[^.]+$/, '') || 'Untitled relief';
-  $('project-type').textContent = example ? 'Example model' : hasMaps() ? 'Local model' : '';
+  $('project-type').textContent = example ? 'Example stamp' : hasMaps() ? 'Local model' : '';
+  const ratioMap = maps.depth || maps.normal;
+  $('image-ratio').disabled = !ratioMap;
+  $('image-ratio').title = ratioMap
+    ? 'Match ' +
+      ratioMap.name +
+      ' (' +
+      ratioMap.sourceWidth +
+      ' × ' +
+      ratioMap.sourceHeight +
+      ' px) and lock the ratio'
+    : 'Add a source map to match its aspect ratio';
+  $('mirror').checked = settings.mirror;
   const influence = maps.depth ? (maps.normal ? settings.mix : 0) : maps.normal ? 1 : 0;
   $('mix').value = Math.round(influence * 100);
   $('mix').style.setProperty('--progress', $('mix').value + '%');
@@ -268,7 +281,7 @@ async function loadFile(kind, file) {
     }
     const first = !hasMaps();
     maps[kind] = map;
-    if (first || (kind === 'depth' && locked)) setDimensions(map);
+    if (first || (locked && (kind === 'depth' || !maps.depth))) setDimensions(map);
     mapsChanged = true;
     refresh();
     compute();
@@ -315,7 +328,7 @@ async function loadExample() {
       [exampleDepth, exampleNormal].map(async (url, i) => {
         const response = await fetch(url);
         if (!response.ok) throw new Error('Example image unavailable.');
-        return decodeMap(await response.blob(), 'alpine-' + kinds[i] + '.png', kinds[i]);
+        return decodeMap(await response.blob(), 'cameo-' + kinds[i] + '.png', kinds[i]);
       }),
     );
     if (kinds.some((k, i) => tickets[i] !== serial[k])) return;
@@ -324,7 +337,7 @@ async function loadExample() {
     mapsChanged = true;
     Object.assign(settings, defaults);
     for (const id of numeric) $(id).value = settings[id];
-    aspect = 4 / 3;
+    setDimensions(pair[0]);
     setLock(true);
     tab = 'model';
     $('camera').value = 'iso';
@@ -348,6 +361,17 @@ function setLock(value) {
 $('lock').onclick = () => {
   if (valid()) aspect = settings.width / settings.height;
   setLock(!locked);
+};
+$('image-ratio').onclick = () => {
+  const source = maps.depth || maps.normal;
+  if (!source) return;
+  setDimensions(source);
+  setLock(true);
+  compute();
+};
+$('mirror').onchange = () => {
+  settings.mirror = $('mirror').checked;
+  compute();
 };
 for (const id of numeric)
   $(id).oninput = () => {

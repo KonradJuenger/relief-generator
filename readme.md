@@ -1,8 +1,8 @@
 # Stratum
 
-Stratum turns a depth map, a tangent-space normal map, or a registered pair into a solid binary STL. The desktop editor runs locally on Windows and macOS. The bundled Alpine ridge example lets you try the controls and export a model immediately.
+Stratum turns a depth map, a tangent-space normal map, or a registered pair into a solid binary STL for a clay stamp. The desktop editor runs locally on Windows and macOS. The bundled portrait example starts with a 40 × 40 mm footprint, 2 mm of available relief and a 3 mm backing. These are adjustable starting dimensions for a trial impression.
 
-![Stratum editing the Alpine ridge relief](docs/workspace.png)
+![Stratum editing a portrait stamp](docs/workspace.png)
 
 ## Download
 
@@ -11,18 +11,83 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 ## Make a relief
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
-2. Set the footprint in millimetres. Unlock the chain to change width and height independently. **Relief depth** controls the height range. **Base thickness** adds solid material beneath the lowest possible point.
+2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. **Relief depth** controls the height range. **Base thickness** adds solid material beneath the lowest possible point.
 3. Choose **Positive** to raise light areas, or **Negative** to recess them. With both maps loaded, adjust **Normal influence** while inspecting the 3D model.
 4. Choose 128, 256, 512 or 1024 samples along the longest edge. The shorter edge follows the physical aspect ratio. Check the actual bounds, triangle count and file size below the preview.
 5. Select **Export STL**. The model includes side walls and a flat underside. STL stores coordinates without unit metadata, so select millimetres in your slicer or CAD importer.
 
 Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu offers isometric, top and front views. The corner brackets fit the model to the viewport.
 
+### Choose the impression you want
+
+| Desired result in clay | Stamp settings |
+| --- | --- |
+| A recessed portrait or figure | **Positive** makes the subject stand proud of the tool and press into the clay. |
+| A raised portrait or figure | **Negative** cuts the subject into the tool and lets the surrounding face press the clay down. |
+| A face or lettering in the source orientation | Keep **Mirror for stamping** on. The tool reverses left to right and the transfer reverses it again. |
+
+The 3D preview shows the printable tool. The Depth and Normal tabs show the original images. Press a small test in your own clay to judge the relief depth and how well the finest features release.
+
 ## Using both maps
 
 Depth determines the overall shape. A normal map describes surface orientation and can reveal grooves or ridges that are faint in the depth image. Stratum converts normals to slopes and fits a height field to those slopes while anchoring it to the supplied depth. Zero normal influence reproduces depth alone. At full influence the depth map still anchors broad features. With only normals, Stratum estimates relative height and scales the result across the selected relief depth. The depth-and-normal principle is described by [Nehab et al.](https://gfx.cs.princeton.edu/pubs/Nehab_2005_ECP/index.php).
 
-When generating a pair manually in Nano Banana, use one reference and keep the viewpoint, crop, silhouette and feature positions identical. For depth, ask for a greyscale height map with raised features in white. For normals, ask for a tangent-space RGB normal map with a flat background near RGB (128, 128, 255). Request maps without any rendered lighting, cast shadows, borders or labels. Use **DirectX (−Y)** if the normal map uses a downward green axis. Misaligned maps can produce doubled edges. Lower normal influence or use the depth map alone in that case.
+## Nano Banana prompts for a clay stamp
+
+Generate the depth image first. Replace the bracketed subject and aspect ratio below. If you have a reference portrait or drawing, attach it to the first prompt. Save the resulting image as a PNG. A depth map alone is sufficient for a finished stamp.
+
+### 1. Generate the depth map
+
+```text
+Make one greyscale displacement map for a small bas-relief stamp to press into soft clay.
+The subject is [a left-facing portrait bust with swept-back hair and a short draped collar].
+Use a [1:1 square] canvas. Imagine the longest edge will measure 40 mm and the available
+relief height is 2 mm. Keep the subject in its original left-right orientation.
+
+View the stamp face straight on in orthographic projection. Keep the complete silhouette
+inside the canvas with a clear black margin on every side. Follow the pose, proportions,
+expression and distinguishing features of the attached reference if one is provided.
+For a full figure, keep the gesture legible and group fingers, folds and accessories into
+broad shapes that will still read at this scale.
+
+Encode elevation directly as brightness. Pure black is the flat background at zero relief.
+Dark grey is shallow, middle grey is halfway up and white is the highest point. Model a
+portrait as continuous volumes: a gently raised forehead and cheek, a rounded nose bridge,
+recessed eye sockets, broad eyelids and a simple mouth. Group hair into a few locks.
+Give projecting details sloping sides and round their ends. Use smooth tonal transitions
+to describe those slopes. Each pixel must represent exactly one surface height.
+
+Keep the background uniform. Omit cast shadows, directional lighting, specular highlights,
+skin colour, pores, ink outlines, wood grain, text, rulers, borders, a handle and a backing
+plate. Stratum will build the backing and apply any mirroring or inversion. Return one
+opaque, achromatic height-map image filling the canvas, without a mockup or legend.
+```
+
+Inspect the silhouette, nose, eyelids and any small gaps in the 3D preview. A dark painted eyebrow becomes a physical groove. Regenerate the depth image if that groove would spoil the impression.
+
+### 2. Generate an optional matching normal map
+
+Attach the **exact saved depth PNG** to a second request. Keep the same aspect ratio and output dimensions. Paste this prompt.
+
+```text
+Use the attached greyscale height map as the precise geometry and registration reference.
+Produce one OpenGL tangent-space (+Y) RGB normal map of that same shallow clay-stamp
+surface. Preserve pixel positions, silhouette, camera, scale, margin and crop. Keep the
+pose and every facial feature exactly where they are. Derive local slopes from the
+height gradients. Add fine rounded detail only where the depth image already supports it.
+
+Use the OpenGL convention: red encodes the outward normal along image-right, green
+encodes the outward normal along image-up, and blue encodes the outward normal toward
+the viewer. Encode -1 as 0, zero as approximately 128 and +1 as 255. Every level region,
+including the whole flat background, should be approximately RGB (128, 128, 255).
+On a mound, its right-facing flank has red above 128 and its top-facing flank has green
+above 128. Keep the blue channel positive. Preserve the shallow relief and rounded slopes.
+
+Return only the opaque RGB normal-map image. Omit lighting, albedo, shadows, text,
+frames, a comparison panel and any mirror or polarity change.
+```
+
+Load the pair, select **OpenGL (+Y)** and start with **Normal influence** at zero. Increase it while inspecting the eyes and silhouette. If an edge appears twice or a feature drifts, lower the influence or use depth alone. **DirectX (−Y)** is available for maps made with the opposite green-channel convention.
 
 ## Run from source
 
@@ -39,4 +104,4 @@ GitHub Actions tests and packages all three desktop targets on pushes to main, p
 
 ## License
 
-[MIT](LICENSE). The example maps are generated by [scripts/create-example.mjs](scripts/create-example.mjs).
+[MIT](LICENSE). The example is an original generated portrait height map. Its matching normals are derived by [scripts/cameo-normals.mjs](scripts/cameo-normals.mjs).

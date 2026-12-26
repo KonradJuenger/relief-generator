@@ -33,9 +33,9 @@
         <header class="workspace-head">
           <div class="project-name">
             <span class="project-mark"></span>
-            <h1 id="project">Alpine ridge</h1>
+            <h1 id="project">Portrait stamp</h1>
           </div>
-          <span class="source-note" id="project-type">Example model</span>
+          <span class="source-note" id="project-type">Example stamp</span>
         </header>
         <div class="stage" id="stage">
           <div class="viewport" id="viewport" aria-label="Interactive 3D model"></div>
@@ -130,7 +130,10 @@
             </div>
           </section>
           <section>
-            <h2>Geometry</h2>
+            <div class="geometry-head">
+              <h2>Geometry</h2>
+              <button id="image-ratio" class="ratio-action">Use image ratio</button>
+            </div>
             <div class="field-pair">
               <label
                 >Width<span class="number"
@@ -140,7 +143,7 @@
                     min="1"
                     max="2000"
                     step="any"
-                    value="160"
+                    value="40"
                     required
                   /><em>mm</em></span
                 ></label
@@ -162,7 +165,7 @@
                     min="1"
                     max="2000"
                     step="any"
-                    value="120"
+                    value="40"
                     required
                   /><em>mm</em></span
                 ></label
@@ -177,7 +180,7 @@
                     min="0.1"
                     max="500"
                     step="any"
-                    value="32"
+                    value="2"
                     required
                   /><em>mm</em></span
                 ></label
@@ -203,6 +206,9 @@
                 <i data-lucide="flip-vertical-2"></i>Negative
               </button>
             </div>
+            <label class="mirror"
+              ><input type="checkbox" id="mirror" checked />Mirror for stamping</label
+            >
             <div class="resolution">
               <label for="resolution">Mesh resolution</label
               ><select id="resolution">
@@ -251,6 +257,12 @@
         it to the selected depth.
       </p>
       <h3>Inspect and export</h3>
+      <p>
+        Use image ratio matches the depth image, or the normal image when used alone. It keeps the
+        longest side and links the dimensions. Mirror for stamping reverses the tool left to right so
+        the impression faces the same way as the source. A positive stamp leaves a recessed impression,
+        and a negative stamp leaves a raised impression.
+      </p>
       <p>
         Drag to orbit, right-drag to pan and scroll to zoom. Mesh resolution sets the sample count on
         the longest edge. STL coordinates use millimetres.

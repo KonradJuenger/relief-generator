@@ -24,6 +24,19 @@ function normal(nx, ny) {
 }
 const z = (mesh, x, y) => mesh.positions[(y * mesh.w + x) * 3 + 2];
 
+test('stamp mirroring reverses the reconstructed surface independently of polarity', () => {
+  for (const negative of [false, true]) {
+    const pair = { depth, normal: normal(-0.2, 0) };
+    const source = buildRelief(pair, { ...settings, negative });
+    const stamp = buildRelief(pair, { ...settings, negative, mirror: true });
+    assert.deepEqual(stamp.indices, source.indices);
+    for (let y = 0; y < stamp.h; y++)
+      for (let x = 0; x < stamp.w; x++) {
+        assert.equal(z(stamp, x, y), z(source, stamp.w - 1 - x, y));
+      }
+  }
+});
+
 test('the STL has outward winding, exactly two faces per edge, and the specified millimetre bounds', () => {
   const mesh = buildRelief({ depth }, settings);
   const bytes = binarySTL(mesh),
