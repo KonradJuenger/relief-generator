@@ -24,6 +24,31 @@ function normal(nx, ny) {
 }
 const z = (mesh, x, y) => mesh.positions[(y * mesh.w + x) * 3 + 2];
 
+test('object compression narrows layer gaps while keeping local relief and the backing', () => {
+  const image = { width: 7, height: 1, channels: 1, data: [0, 0.1, 0.15, 0.2, 0.8, 0.85, 0.9] };
+  const object = {
+    width: 7,
+    height: 1,
+    channels: 3,
+    data: [0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+  };
+  const options = { ...settings, width: 24, height: 4, resolution: 7, depth: 5 };
+  const original = buildRelief({ depth: image }, options);
+  const unchanged = buildRelief({ depth: image, object }, { ...options, compression: 0 });
+  assert.deepEqual(original.positions, unchanged.positions);
+  const compressed = buildRelief({ depth: image, object }, { ...options, compression: 1 });
+  assert.equal(z(compressed, 0, 0), options.base);
+  assert.ok(compressed.peak <= options.base + options.depth);
+  const gap = (mesh) => z(mesh, 5, 0) - z(mesh, 2, 0);
+  assert.ok(gap(compressed) > 0 && gap(compressed) < gap(original) / 2);
+  assert.ok(z(compressed, 3, 0) - z(compressed, 1, 0) > z(original, 3, 0) - z(original, 1, 0));
+  const withNormals = buildRelief(
+    { depth: image, object, normal: normal(1, 0) },
+    { ...options, compression: 1 },
+  );
+  assert.equal(z(withNormals, 0, 0), options.base);
+});
+
 test('stamp mirroring reverses the reconstructed surface independently of polarity', () => {
   for (const negative of [false, true]) {
     const pair = { depth, normal: normal(-0.2, 0) };

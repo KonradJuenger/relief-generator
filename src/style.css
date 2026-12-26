@@ -830,3 +830,52 @@ dialog p {
 .advanced .number {
   width: 90px;
 }
+#photo-style {
+  display: block;
+  width: 100%;
+  margin: 5px 0 8px;
+  padding: 7px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prompt-actions button {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.prompt-actions a {
+  color: #804628;
+  font-size: 12px;
+}
+.prompt-feedback {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 7px 0 12px;
+}
+#prompt-fallback {
+  width: 100%;
+  min-height: 100px;
+  margin-top: 8px;
+}
+.primary-height {
+  grid-template-columns: 1fr !important;
+}
+.advanced[open] > .advanced-maps {
+  display: block;
+}
+.advanced-maps .prompt-actions {
+  margin-top: 12px;
+}
+.advanced-maps > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

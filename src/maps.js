@@ -13,6 +13,7 @@ function bitmapCanvas(bitmap, width, height) {
 export async function decodeMap(blob, name, kind) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const png = hasPngSignature(bytes);
+  if (kind === 'object' && !png) throw new Error('Use a flat-color object map saved as PNG.');
   if (png) {
     const header = new DataView(bytes.buffer);
     if (header.getUint32(16) * header.getUint32(20) > 40000000)
@@ -63,7 +64,12 @@ export async function decodeMap(blob, name, kind) {
             channels,
             c,
           ) / max;
-        if (kind === 'normal') {
+        if (kind === 'object') {
+          const sx = Math.round((x * (iw - 1)) / Math.max(1, width - 1));
+          const sy = Math.round((y * (ih - 1)) / Math.max(1, height - 1));
+          const offset = (sy * iw + sx) * channels;
+          for (let c = 0; c < 3; c++) data[3 * i + c] = pixels[offset + (channels < 3 ? 0 : c)] / max;
+        } else if (kind === 'normal') {
           for (let c = 0; c < 3; c++) data[3 * i + c] = read(c);
         } else
           data[i] = channels < 3 ? read(0) : 0.2126 * read(0) + 0.7152 * read(1) + 0.0722 * read(2);

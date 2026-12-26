@@ -1,6 +1,6 @@
 # Stratum
 
-Stratum turns a depth map, a tangent-space normal map, or a registered pair into a solid binary STL for a clay stamp. The desktop editor runs locally on Windows and macOS. The bundled portrait example starts with a 40 × 40 mm footprint, 5 mm of depth-map height, 4 mm of normal-map height and a 3 mm backing. These are adjustable starting dimensions for a trial impression.
+Stratum turns a depth map into a solid binary STL for a clay stamp. The bundled portrait starts at 40 × 40 mm with 5 mm of available relief and a 3 mm backing. Advanced mode accepts an object map and a tangent-space normal map.
 
 ![Stratum editing a portrait stamp](docs/workspace.png)
 
@@ -11,6 +11,8 @@ On iPad or desktop, [open Stratum in your browser](https://konradjuenger.github.
 Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) or Intel (x64) from [GitHub Releases](https://github.com/KonradJuenger/relief-generator/releases/latest). These builds have no publisher certificate or Apple notarization. Development builds are available as artifacts in [GitHub Actions](https://github.com/KonradJuenger/relief-generator/actions/workflows/desktop.yml).
 
 ## Make a relief
+
+Choose **Same as photo** to retain the photographed depth relationships, **Depth compressed** to ask Gemini to bring the objects closer in depth, or **Isolated and refined** to retain the subject’s identity while cleaning edges and flattening the background. Click **Copy depth prompt**, open Gemini, attach the original photograph and paste the prompt. Download the depth PNG and load it into Stratum. This selector changes the prompt. The imported depth PNG supplies the shape.
 
 1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
 2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Use image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
@@ -31,6 +33,8 @@ Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu o
 The 3D preview shows the printable tool. The Depth and Normal tabs show the original images. Press a small test in your own clay to judge the relief depth and how well the finest features release.
 
 ## Using both maps
+
+In **Advanced mode**, use **Copy object map prompt** with the original photo and accepted depth PNG. The resulting object map (clown pass) uses black for the background and one of seven distinct flat palette colors per visible layer. Load it as PNG and adjust **Scene compression**. At 0% the depth map keeps its original heights. Higher values move each layer into a shallower shared range while preserving variation inside it. The relief height still sets the physical limit. An aligned normal map can add small local changes within the object regions.
 
 Depth map height scales black through white into millimetres. Stratum smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness, normal format and mesh resolution are under Advanced settings.
 

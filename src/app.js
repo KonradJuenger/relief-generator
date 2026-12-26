@@ -23,7 +23,7 @@ import {
 import { Viewer } from './viewer.js';
 import { decodeMap } from './maps.js';
 import exampleDepth from './assets/cameo-depth.png';
-import exampleNormal from './assets/cameo-normal.png';
+import { depthPrompts, objectPrompt, normalPrompt } from './prompts.js';
 
 const icons = {
   Mountain,
@@ -63,12 +63,13 @@ const defaults = {
   base: 3,
   resolution: 256,
   mix: 0.5,
+  compression: 0.75,
   negative: false,
   mirror: true,
   flipGreen: false,
 };
 const settings = { ...defaults };
-let maps = { depth: null, normal: null };
+let maps = { depth: null, normal: null, object: null };
 let example = false,
   locked = true,
   aspect = 1,
@@ -80,8 +81,8 @@ let mapsChanged = true,
   pending = false,
   exporting = false,
   loading = 0;
-const serial = { depth: 0, normal: 0 };
-const kinds = ['depth', 'normal'];
+const serial = { depth: 0, normal: 0, object: 0 };
+const kinds = ['depth', 'normal', 'object'];
 const numeric = ['width', 'height', 'depth', 'normalDepth', 'base'];
 const format = (n) => Number(n.toFixed(2)).toLocaleString('en-US');
 const hasMaps = () => Boolean(maps.depth || maps.normal);
@@ -98,6 +99,7 @@ function displayTab(next = tab) {
   all('[data-tab]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
     button.disabled = button.dataset.tab !== 'model' && !maps[button.dataset.tab];
+    button.hidden = button.dataset.tab === 'normal' && !maps.normal;
   });
   const model = tab === 'model';
   $('viewport').hidden = !model;
@@ -117,6 +119,14 @@ function displayTab(next = tab) {
   $('stage-message').textContent = notice;
   $('stage-message').hidden = !notice;
 }
+function aspectMismatch(a, b) {
+  return (
+    a &&
+    b &&
+    Math.abs(Math.log((a.sourceWidth * b.sourceHeight) / (a.sourceHeight * b.sourceWidth))) > 0.015
+  );
+}
+const matchingObjects = () => maps.depth && maps.object && !aspectMismatch(maps.depth, maps.object);
 function refresh() {
   for (const kind of kinds) {
     const row = document.querySelector('[data-kind="' + kind + '"]'),
@@ -153,6 +163,12 @@ function refresh() {
   $('mix').style.setProperty('--progress', $('mix').value + '%');
   $('mix-value').value = $('mix').value + '%';
   const paired = Boolean(maps.depth && maps.normal);
+  $('advanced-active').hidden = !(maps.object || maps.normal);
+  $('object-controls').hidden = !matchingObjects();
+  $('compression').value = Math.round(settings.compression * 100);
+  $('compression').style.setProperty('--progress', $('compression').value + '%');
+  $('compression-value').value = $('compression').value + '%';
+  $('normal-blend-label').textContent = matchingObjects() ? 'Normal detail' : 'Normal blend';
   $('mix').hidden = !paired;
   document.querySelector('.blend').hidden = !paired;
   for (const [id, source] of [
@@ -193,7 +209,7 @@ function compute() {
     if (mapsChanged) {
       payload.maps = Object.fromEntries(
         kinds.map((kind) => {
-          const m = maps[kind];
+          const m = kind === 'object' && !matchingObjects() ? null : maps[kind];
           return [kind, m && { data: m.data, width: m.width, height: m.height, channels: m.channels }];
         }),
       );
@@ -243,19 +259,15 @@ worker.onmessage = async ({ data }) => {
   $('triangles').textContent = triangles.toLocaleString('en-US');
   $('file-size').textContent =
     bytes >= 1e6 ? (bytes / 1e6).toFixed(2) + ' MB' : (bytes / 1000).toFixed(1) + ' kB';
-  const mismatch =
-    maps.depth &&
-    maps.normal &&
-    Math.abs(
-      Math.log(
-        maps.depth.sourceWidth /
-          maps.depth.sourceHeight /
-          (maps.normal.sourceWidth / maps.normal.sourceHeight),
-      ),
-    ) > 0.015;
+  const mismatch = aspectMismatch(maps.depth, maps.normal);
+  const objectMismatch = aspectMismatch(maps.depth, maps.object);
   status(
-    mismatch ? 'Aspect ratios differ. Check the map cropping.' : 'Mesh ready',
-    mismatch ? 'warning' : 'ready',
+    objectMismatch
+      ? 'Object map skipped. Match the depth image crop.'
+      : mismatch
+        ? 'Normal map aspect ratio differs. Check its crop.'
+        : 'Mesh ready',
+    objectMismatch || mismatch ? 'warning' : 'ready',
   );
   buttons();
 };
@@ -287,12 +299,13 @@ async function loadFile(kind, file) {
     const map = await decodeMap(file, file.name, kind);
     if (ticket !== serial[kind]) return;
     if (example) {
-      maps = { depth: null, normal: null };
+      maps = { depth: null, normal: null, object: null };
       example = false;
     }
     const first = !hasMaps();
     maps[kind] = map;
-    if (first || (locked && (kind === 'depth' || !maps.depth))) setDimensions(map);
+    if (kind !== 'object' && (first || (locked && (kind === 'depth' || !maps.depth))))
+      setDimensions(map);
     mapsChanged = true;
     refresh();
     compute();
@@ -335,20 +348,16 @@ async function loadExample() {
   loading++;
   buttons();
   try {
-    const pair = await Promise.all(
-      [exampleDepth, exampleNormal].map(async (url, i) => {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Example image unavailable.');
-        return decodeMap(await response.blob(), 'cameo-' + kinds[i] + '.png', kinds[i]);
-      }),
-    );
+    const response = await fetch(exampleDepth);
+    if (!response.ok) throw new Error('Example image unavailable.');
+    const depth = await decodeMap(await response.blob(), 'cameo-depth.png', 'depth');
     if (kinds.some((k, i) => tickets[i] !== serial[k])) return;
-    maps = { depth: pair[0], normal: pair[1] };
+    maps = { depth, normal: null, object: null };
     example = true;
     mapsChanged = true;
     Object.assign(settings, defaults);
     for (const id of numeric) $(id).value = settings[id];
-    setDimensions(pair[0]);
+    setDimensions(depth);
     setLock(true);
     tab = 'model';
     $('camera').value = 'iso';
@@ -397,6 +406,47 @@ for (const id of numeric)
     }
     compute();
   };
+$('compression').oninput = () => {
+  settings.compression = Number($('compression').value) / 100;
+  refresh();
+  compute();
+};
+const promptHint = 'Paste into Gemini with your photo, then load the depth PNG.';
+$('photo-style').onchange = () => {
+  $('prompt-feedback').textContent = promptHint;
+  $('prompt-fallback').hidden = true;
+};
+for (const button of all('[data-prompt]')) {
+  const name = button.textContent;
+  let reset;
+  button.onclick = async () => {
+    const kind = button.dataset.prompt;
+    const prompt =
+      kind === 'depth'
+        ? depthPrompts[$('photo-style').value]
+        : kind === 'object'
+          ? objectPrompt
+          : normalPrompt;
+    const fallback = $('prompt-fallback');
+    fallback.hidden = true;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      button.textContent = 'Copied';
+      $('prompt-feedback').textContent =
+        kind === 'depth' ? promptHint : 'Attach the original photo and accepted depth PNG in Gemini.';
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        button.textContent = name;
+      }, 1500);
+    } catch {
+      fallback.value = prompt;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      $('prompt-feedback').textContent = 'Copy the selected prompt, then open Gemini.';
+    }
+  };
+}
 $('mix').oninput = () => {
   settings.mix = Number($('mix').value) / 100;
   refresh();

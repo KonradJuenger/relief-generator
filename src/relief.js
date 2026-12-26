@@ -148,6 +148,72 @@ function solveSlopes(sx, sy, dx, dy, w, h) {
   return solution;
 }
 
+function objectRelief(depth, mask, w, h, strength) {
+  const labels = new Uint8Array(w * h);
+  const heights = new Float32Array(w * h);
+  const counts = new Uint32Array(8);
+  const histograms = Array.from({ length: 8 }, () => new Uint32Array(256));
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const mx = Math.round((x * (mask.width - 1)) / (w - 1));
+      const my = Math.round((y * (mask.height - 1)) / (h - 1));
+      const pixel = (my * mask.width + mx) * 3;
+      const label =
+        (mask.data[pixel] >= 0.5 ? 4 : 0) +
+        (mask.data[pixel + 1] >= 0.5 ? 2 : 0) +
+        (mask.data[pixel + 2] >= 0.5 ? 1 : 0);
+      const height = read(depth, x, y, w, h);
+      labels[i] = label;
+      heights[i] = height;
+      counts[label]++;
+      histograms[label][Math.round(height * 255)]++;
+    }
+  function percentile(label, fraction) {
+    const target = Math.max(1, Math.ceil(counts[label] * fraction));
+    let total = 0;
+    for (let bin = 0; bin < 256; bin++) {
+      total += histograms[label][bin];
+      if (total >= target) return bin / 255;
+    }
+    return 0;
+  }
+  const bands = Array.from(counts, (_, label) => {
+    const center = percentile(label, 0.5);
+    const radius = Math.max(0.06, center - percentile(label, 0.05), percentile(label, 0.95) - center);
+    return { center, radius, target: 0.32 + center * 0.36 };
+  });
+  if (strength > 0)
+    for (let i = 0; i < heights.length; i++) {
+      const label = labels[i];
+      const { center, radius, target } = bands[label];
+      const local = Math.max(-1, Math.min(1, (heights[i] - center) / radius));
+      const compressed = label ? target + 0.24 * local : 0;
+      heights[i] += strength * (compressed - heights[i]);
+    }
+  return { heights, labels };
+}
+
+function normalDetail(field, labels, w, h, x, y) {
+  const i = y * w + x,
+    label = labels[i];
+  if (!label) return 0;
+  const radius = Math.max(2, Math.round(Math.max(w, h) * 0.025));
+  let total = 0;
+  for (const [dx, dy] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ]) {
+    const xx = Math.max(0, Math.min(w - 1, x + dx * radius));
+    const yy = Math.max(0, Math.min(h - 1, y + dy * radius));
+    const j = yy * w + xx;
+    if (labels[j] !== label) return 0;
+    total += field[j];
+  }
+  return field[i] - total / 4;
+}
+
 export function buildRelief(maps, settings) {
   const { width, height, depth, base, resolution, negative } = settings;
   if (!maps.depth && !maps.normal) throw new Error('Add a depth map or normal map.');
@@ -175,7 +241,9 @@ export function buildRelief(maps, settings) {
     }
   // Avoid stretching sub-quantization ripple across the entire stamp depth.
   const span = Math.max(max - min, largest * 0.0005);
-  const range = (1 - mix) * depth + mix * normalDepth;
+  const objects =
+    maps.object && maps.depth && objectRelief(maps.depth, maps.object, w, h, settings.compression ?? 0);
+  const range = objects ? depth : (1 - mix) * depth + mix * normalDepth;
   const ring = [];
   for (let y = 0; y < h; y++) ring.push(y * w);
   for (let x = 1; x < w; x++) ring.push((h - 1) * w + x);
@@ -192,7 +260,15 @@ export function buildRelief(maps, settings) {
       const col = settings.mirror ? w - 1 - x : x;
       const imageHeight = mix < 1 ? read(maps.depth, col, y, w, h) * depth : 0;
       const normalHeight = field ? ((field[y * w + col] - min) / span) * normalDepth : 0;
-      const blended = (1 - mix) * imageHeight + mix * normalHeight;
+      let blended = (1 - mix) * imageHeight + mix * normalHeight;
+      if (objects) {
+        const detail = field && normalDetail(field, objects.labels, w, h, col, y) / span;
+        const limit = 0.1 * depth;
+        blended =
+          objects.heights[y * w + col] * depth +
+          mix * Math.max(-limit, Math.min(limit, detail * normalDepth));
+        blended = Math.max(0, Math.min(depth, blended));
+      }
       const z = base + (negative ? range - blended : blended);
       positions[i * 3] = width * (x / (w - 1) - 0.5);
       positions[i * 3 + 1] = height * (0.5 - y / (h - 1));

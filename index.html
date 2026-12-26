@@ -90,7 +90,23 @@
       <aside aria-label="Model settings">
         <div class="inspector">
           <section>
-            <h2>Source maps</h2>
+            <h2>Photo to stamp</h2>
+            <label for="photo-style">Photo style</label>
+            <select id="photo-style">
+              <option value="raw">Same as photo</option>
+              <option value="compressed">Depth compressed</option>
+              <option value="isolated">Isolated and refined</option>
+            </select>
+            <div class="prompt-actions">
+              <button data-prompt="depth">Copy depth prompt</button
+              ><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer"
+                >Open Gemini ↗</a
+              >
+            </div>
+            <textarea id="prompt-fallback" readonly aria-label="Prompt to copy" hidden></textarea>
+            <p class="prompt-feedback" id="prompt-feedback" role="status">
+              Paste into Gemini with your photo, then load the depth PNG.
+            </p>
             <div class="map-row" data-kind="depth">
               <button class="map-input" id="load-depth" title="Choose a depth map">
                 <span class="thumb"><i data-lucide="image"></i><img alt="" hidden /></span
@@ -101,26 +117,13 @@
                 <i data-lucide="x"></i>
               </button>
             </div>
-            <div class="map-row" data-kind="normal">
-              <button class="map-input" id="load-normal" title="Choose a normal map">
-                <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
-                ><span class="map-text"><b>Normal map</b><small>Add image</small></span
-                ><i data-lucide="upload"></i>
-              </button>
-              <button class="remove" aria-label="Remove normal map" title="Remove normal map">
-                <i data-lucide="x"></i>
-              </button>
-            </div>
+
             <input type="file" id="file-depth" accept="image/png,image/jpeg,image/webp" hidden /><input
               type="file"
               id="file-normal"
               accept="image/png,image/jpeg,image/webp"
               hidden
             />
-            <div class="blend">
-              <label for="mix">Normal blend</label><output for="mix" id="mix-value">50%</output>
-            </div>
-            <input type="range" min="0" max="100" step="1" value="50" id="mix" />
           </section>
           <section>
             <div class="geometry-head">
@@ -164,9 +167,9 @@
                 ></label
               >
             </div>
-            <div class="field-pair simple">
+            <div class="field-pair simple primary-height">
               <label
-                >Depth map height<span class="number"
+                >Relief height<span class="number"
                   ><input
                     id="depth"
                     type="number"
@@ -174,19 +177,6 @@
                     max="500"
                     step="any"
                     value="5"
-                    required
-                  /><em>mm</em></span
-                ></label
-              >
-              <label
-                >Normal height<span class="number"
-                  ><input
-                    id="normalDepth"
-                    type="number"
-                    min="0.1"
-                    max="500"
-                    step="any"
-                    value="4"
                     required
                   /><em>mm</em></span
                 ></label
@@ -203,7 +193,62 @@
               ><input type="checkbox" id="mirror" checked />Mirror for stamping</label
             >
             <details class="advanced">
-              <summary>Advanced settings</summary>
+              <summary>Advanced mode <span id="advanced-active" hidden>· maps active</span></summary>
+              <div class="advanced-maps">
+                <div class="prompt-actions">
+                  <button data-prompt="object">Copy object map prompt</button>
+                </div>
+                <div class="map-row" data-kind="object">
+                  <button class="map-input" id="load-object" title="Choose a object map">
+                    <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
+                    ><span class="map-text"><b>Object map</b><small>Add image</small></span
+                    ><i data-lucide="upload"></i>
+                  </button>
+                  <button class="remove" aria-label="Remove object map" title="Remove object map">
+                    <i data-lucide="x"></i>
+                  </button>
+                </div>
+                <input type="file" id="file-object" accept="image/png" hidden />
+                <div id="object-controls" hidden>
+                  <div class="blend">
+                    <label for="compression">Scene compression</label
+                    ><output id="compression-value" for="compression">75%</output>
+                  </div>
+                  <input type="range" id="compression" min="0" max="100" value="75" step="1" />
+                </div>
+                <div class="prompt-actions">
+                  <button data-prompt="normal">Copy normal prompt</button>
+                </div>
+                <div class="map-row" data-kind="normal">
+                  <button class="map-input" id="load-normal" title="Choose a normal map">
+                    <span class="thumb"><i data-lucide="layers"></i><img alt="" hidden /></span
+                    ><span class="map-text"><b>Normal map</b><small>Add image</small></span
+                    ><i data-lucide="upload"></i>
+                  </button>
+                  <button class="remove" aria-label="Remove normal map" title="Remove normal map">
+                    <i data-lucide="x"></i>
+                  </button>
+                </div>
+                <div class="blend">
+                  <label for="mix"><span id="normal-blend-label">Normal blend</span></label
+                  ><output for="mix" id="mix-value">50%</output>
+                </div>
+                <input type="range" min="0" max="100" step="1" value="50" id="mix" />
+
+                <label
+                  >Normal height<span class="number"
+                    ><input
+                      id="normalDepth"
+                      type="number"
+                      min="0.1"
+                      max="500"
+                      step="any"
+                      value="4"
+                      required
+                    /><em>mm</em></span
+                  ></label
+                >
+              </div>
               <label
                 >Base thickness<span class="number"
                   ><input
@@ -257,11 +302,15 @@
         Use a greyscale image. White rises to the relief depth and black meets the base. Negative
         reverses the heights.
       </p>
-      <h3>Normals add surface detail</h3>
+      <h3>Advanced maps</h3>
       <p>
-        Use an RGB tangent-space normal map with blue facing out. The app smooths these directions and
-        reconstructs an independent height surface. Set its height in millimetres. Normal blend sets its
-        share of the final shape.
+        Choose a flat-color object map (clown pass) aligned with the depth image. Use pure black for the
+        background and one palette color per layer. Scene compression brings objects closer in depth
+        while keeping shape within each object.
+      </p>
+      <p>
+        Add an aligned tangent-space normal map for extra detail. With an object map loaded, normals
+        contribute small local changes inside its regions.
       </p>
       <h3>Preparing a pair</h3>
       <p>
