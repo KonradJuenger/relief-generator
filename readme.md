@@ -6,6 +6,8 @@ Stratum turns a depth map, a tangent-space normal map, or a registered pair into
 
 ## Download
 
+On iPad or desktop, [open Stratum in your browser](https://konradjuenger.github.io/relief-generator/). Images and STL generation stay on your device. In iPad Safari, choose **Share → Add to Home Screen** for quick access.
+
 Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) or Intel (x64) from [GitHub Releases](https://github.com/KonradJuenger/relief-generator/releases/latest). These builds have no publisher certificate or Apple notarization. Development builds are available as artifacts in [GitHub Actions](https://github.com/KonradJuenger/relief-generator/actions/workflows/desktop.yml).
 
 ## Make a relief
@@ -88,6 +90,52 @@ frames, a comparison panel and any mirror or polarity change.
 ```
 
 Load the pair, select **OpenGL (+Y)** and start with **Normal influence** at zero. Increase it while inspecting the eyes and silhouette. If an edge appears twice or a feature drifts, lower the influence or use depth alone. **DirectX (−Y)** is available for maps made with the opposite green-channel convention.
+
+## Nano Banana prompts for an existing photograph
+
+Use this pair when the stamp should reproduce a particular photograph. Attach the original photo for the first prompt. Keep the output in the photograph’s original orientation and let Stratum handle mirroring and physical depth. A single photograph supports an estimate of visible shape, especially where lighting or occlusion hides detail.
+
+### 1. Estimate depth in the original camera view
+
+```text
+Use the attached photograph directly as the pixel registration reference. Return one
+opaque greyscale depth PNG of the visible scene. Match its aspect ratio, framing and
+pixel dimensions as closely as possible. Keep the original lens perspective, camera
+angle, foreshortening, head tilt, gaze, expression, pose and every occluding edge.
+If the photo cuts off a shoulder or a face at the edge, preserve that exact cutoff.
+Keep left and right unchanged. Do not turn the subject into a cameo, sculpture,
+illustration or profile view. Do not beautify, symmetrize or invent hidden anatomy.
+
+Encode relative distance from the original camera: nearer visible surfaces are lighter,
+farther surfaces darker. Reserve black for the far plane. Preserve foreground/background
+ordering, and keep enough tonal range across the subject for the nose, cheeks, eyelids,
+ears or overlapping limbs to retain their observed depth. Keep continuous surfaces smooth
+and preserve depth breaks where one object hides another. Infer shape independently of
+pigment and illumination: a dark eyebrow, white shirt, catchlight or cast shadow should
+change height only when the underlying geometry does. Output only the map, without
+the photo alongside it, annotations, a new frame or a backing plate.
+```
+
+For a subject-only stamp, append: “Keep the subject exactly where it is. Set all background pixels to pure black, preserving the original canvas and silhouette.”
+
+### 2. Estimate matching surface normals
+
+```text
+Image 1 is the original photograph. Image 2 is the accepted greyscale depth PNG.
+Return one opaque RGB OpenGL tangent-space (+Y) normal map on the exact canvas of
+Image 2. Treat its depth boundaries and feature positions as fixed. Use Image 1 to
+resolve local shape inside those boundaries while retaining the photographed camera
+view, perspective, asymmetries and expression. Keep every visible contour registered.
+
+Encode the local orientation of the height surface: red points image-right, green
+image-up and blue out toward the viewer. Encode -1 as 0, zero as 128 and +1 as 255.
+Use RGB (128,128,255) for flat areas. Follow the slopes in Image 2; retain fine folds
+or facial planes only where the photograph supports real surface shape. Ignore
+pigmentation, highlights, shadows and sensor noise. Do not add carved lines, relief
+styling, invented detail, mirroring or a new viewpoint. Return only the normal map.
+```
+
+Start with depth alone and inspect the model from the top. Increase normal influence while checking landmarks such as eyelids, the nose tip and the lip line for doubled edges. Use **Use image ratio** to restore the photograph’s proportions after resizing.
 
 ## Run from source
 
