@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { filament } from './filament.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 function floorGrid(size) {
@@ -75,9 +76,8 @@ export class Viewer {
     this.controls.zoomSpeed = 1.15;
     this.controls.addEventListener('change', () => this.draw());
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const key = new THREE.DirectionalLight(0xffffff, 2.55);
-    key.position.set(-1.4, -0.75, 1.05);
-    this.scene.add(key);
+    this.key = new THREE.DirectionalLight(0xffffff, 2.55);
+    this.scene.add(this.key);
     const fill = new THREE.DirectionalLight(0xffffff, 0.26);
     fill.position.set(1, 1, 1);
     this.scene.add(fill);
@@ -89,7 +89,27 @@ export class Viewer {
     this.resize = new ResizeObserver(() => this.layout());
     this.resize.observe(host);
   }
+  showPrint(data, layer) {
+    if (this.print && this.printData !== data) {
+      this.scene.remove(this.print);
+      this.print.geometry.dispose();
+      this.print.material.dispose();
+      this.print = null;
+    }
+    this.printData = data;
+    if (data && !this.print) {
+      this.print = filament(data, this.mesh);
+      this.scene.add(this.print);
+    }
+    if (this.model) this.model.visible = !data;
+    if (data) {
+      this.print.geometry.instanceCount = data.ends[layer - 1];
+      this.print.material.uniforms.cut.value = layer * data.layerHeight;
+    }
+    this.draw();
+  }
   setMesh(mesh) {
+    if (this.print) this.showPrint(null);
     if (this.model) {
       this.scene.remove(this.model);
       this.model.geometry.dispose();
@@ -116,6 +136,7 @@ export class Viewer {
     this.draw();
   }
   clear() {
+    if (this.print) this.showPrint(null);
     this.mesh = null;
     if (this.model) {
       this.scene.remove(this.model);
@@ -161,6 +182,8 @@ export class Viewer {
     this.draw();
   }
   draw() {
+    // Keep the key above and to the left on screen while the user orbits.
+    this.key.position.set(-1.2, 1.15, 1.3).applyQuaternion(this.camera.quaternion);
     this.renderer.render(this.scene, this.camera);
   }
 }

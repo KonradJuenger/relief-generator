@@ -1,4 +1,5 @@
 import { labelObjects, remapObjects } from './objects.js';
+import { smoothDepth } from './smoothing.js';
 
 // Grid rows run from the top of an image toward -Y in the printed part.
 export function sample(data, w, h, x, y, channels = 1, channel = 0) {
@@ -150,12 +151,15 @@ function solveSlopes(sx, sy, dx, dy, w, h) {
   return solution;
 }
 
-function objectRelief(depth, mask, w, h, settings) {
-  const colors = labelObjects(mask, w, h);
+function depthField(depth, mask, w, h, settings) {
+  const colors = mask && labelObjects(mask, w, h);
   const input = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) input[i] = read(depth, x, y, w, h);
-  return remapObjects(input, colors, w, h, settings.profile ?? 0.8, settings.stagger ?? 0);
+  const filtered = smoothDepth(input, colors, w, h, settings.smoothing ?? 0);
+  return mask
+    ? remapObjects(filtered, colors, w, h, settings.profile ?? 0, settings.stagger ?? 0)
+    : { heights: filtered };
 }
 
 function normalDetail(field, labels, w, h, x, y) {
@@ -206,7 +210,11 @@ export function buildRelief(maps, settings) {
     }
   // Avoid stretching sub-quantization ripple across the entire stamp depth.
   const span = Math.max(max - min, largest * 0.0005);
-  const objects = maps.object && maps.depth && objectRelief(maps.depth, maps.object, w, h, settings);
+  const surface =
+    maps.depth && (maps.object || settings.smoothing)
+      ? depthField(maps.depth, maps.object, w, h, settings)
+      : null;
+  const objects = surface?.labels && surface;
   const range = objects ? depth : (1 - mix) * depth + mix * normalDepth;
   const ring = [];
   for (let y = 0; y < h; y++) ring.push(y * w);
@@ -222,7 +230,8 @@ export function buildRelief(maps, settings) {
   for (let y = 0, i = 0; y < h; y++) {
     for (let x = 0; x < w; x++, i++) {
       const col = settings.mirror ? w - 1 - x : x;
-      const imageHeight = mix < 1 ? read(maps.depth, col, y, w, h) * depth : 0;
+      const imageHeight =
+        mix < 1 ? (surface?.heights[y * w + col] ?? read(maps.depth, col, y, w, h)) * depth : 0;
       const normalHeight = field ? ((field[y * w + col] - min) / span) * normalDepth : 0;
       let blended = (1 - mix) * imageHeight + mix * normalHeight;
       if (objects) {

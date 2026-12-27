@@ -1,5 +1,6 @@
 import { decode, hasPngSignature, convertIndexedToRgb } from 'fast-png';
 import { sample } from './relief.js';
+import { segmentMask } from './mask.js';
 
 function bitmapCanvas(bitmap, width, height, kind) {
   const canvas = document.createElement('canvas');
@@ -69,7 +70,10 @@ export async function decodeMap(blob, name, kind) {
           const sx = Math.round((x * (iw - 1)) / Math.max(1, width - 1));
           const sy = Math.round((y * (ih - 1)) / Math.max(1, height - 1));
           const offset = (sy * iw + sx) * channels;
-          for (let c = 0; c < 3; c++) data[3 * i + c] = pixels[offset + (channels < 3 ? 0 : c)] / max;
+          const transparent =
+            (channels === 2 || channels === 4) && pixels[offset + channels - 1] < max / 2;
+          if (!transparent)
+            for (let c = 0; c < 3; c++) data[3 * i + c] = pixels[offset + (channels < 3 ? 0 : c)] / max;
         } else if (kind === 'normal') {
           for (let c = 0; c < 3; c++) data[3 * i + c] = read(c);
         } else
@@ -81,8 +85,8 @@ export async function decodeMap(blob, name, kind) {
       height,
       sourceWidth,
       sourceHeight,
-      channels: outputChannels,
-      data,
+      channels: kind === 'object' ? 1 : outputChannels,
+      data: kind === 'object' ? segmentMask(data, width, height, !png) : data,
       preview: canvas.toDataURL('image/png'),
     };
   } finally {

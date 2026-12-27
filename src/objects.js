@@ -1,18 +1,43 @@
-// Each connected patch of a palette colour is a separate visible object.
-// Keep the labels for the optional, boundary-aware normal detail pass.
+import { segmentMask } from './mask.js';
+
 export function labelObjects(mask, w, h) {
-  const colors = new Uint8Array(w * h);
+  const regions = mask.channels === 1 ? mask.data : segmentMask(mask.data, mask.width, mask.height);
+  if (mask.width === w && mask.height === h) return regions;
+  const colors = new Int32Array(w * h);
   for (let y = 0, i = 0; y < h; y++) {
     const row = Math.round((y * (mask.height - 1)) / (h - 1)) * mask.width;
     for (let x = 0; x < w; x++, i++) {
-      const k = 3 * (row + Math.round((x * (mask.width - 1)) / (w - 1)));
-      colors[i] =
-        (mask.data[k] >= 0.5 ? 4 : 0) |
-        (mask.data[k + 1] >= 0.5 ? 2 : 0) |
-        (mask.data[k + 2] >= 0.5 ? 1 : 0);
+      colors[i] = regions[row + Math.round((x * (mask.width - 1)) / (w - 1))];
     }
   }
   return colors;
+}
+
+// Round ridges in the distance field where several outline segments are
+// equally near. Relax squared height inside the region with its rim pinned
+// to zero, then restore the peak. The square root keeps the steep shoulder.
+function roundProfile(points, count, distances, w, radius, values) {
+  const k = Math.min(64, (radius * 0.18) ** 2);
+  const divisor = 1 + 4 * k;
+  const passes = Math.min(40, Math.ceil(5 * Math.sqrt(k)));
+  for (let n = 0; n < count; n++) {
+    const i = points[n],
+      t = distances[i] / radius;
+    values[i] = t * (2 - t);
+  }
+  for (let pass = 0; pass < 2 * passes; pass++) {
+    for (let n = 0; n < count; n++) {
+      // Red-black updates keep mirrored shapes symmetric.
+      const i = points[n];
+      if (!distances[i] || (((i % w) + Math.floor(i / w)) & 1) !== (pass & 1)) continue;
+      const t = distances[i] / radius;
+      const neighbors = values[i - 1] + values[i + 1] + values[i - w] + values[i + w];
+      values[i] = (t * (2 - t) + k * neighbors) / divisor;
+    }
+  }
+  let peak = 0;
+  for (let n = 0; n < count; n++) peak = Math.max(peak, values[points[n]]);
+  return peak;
 }
 
 // Exact squared Euclidean distance to the closest outline pixel. Horizontal
@@ -83,7 +108,8 @@ export function remapObjects(input, colors, w, h, profile, stagger) {
   const heights = new Float32Array(w * h);
   const labels = new Uint32Array(w * h);
   const queue = new Uint32Array(w * h);
-  const histogram = new Uint32Array(256);
+  const bins = 4095;
+  const histogram = new Uint32Array(bins + 1);
   const levels = [0];
   let lowest = 1,
     highest = 0;
@@ -103,7 +129,6 @@ export function remapObjects(input, colors, w, h, profile, stagger) {
       maxX = 0,
       minY = h,
       maxY = 0;
-    histogram.fill(0);
     for (let k = 0; k < count; k++) {
       const i = queue[k],
         x = i % w,
@@ -113,27 +138,27 @@ export function remapObjects(input, colors, w, h, profile, stagger) {
       minY = Math.min(minY, y);
       maxY = Math.max(maxY, y);
       radius = Math.max(radius, distances[i]);
-      histogram[Math.round(input[i] * 255)]++;
       if (x) enqueue(i - 1);
       if (x < w - 1) enqueue(i + 1);
       enqueue(i - w);
       enqueue(i + w);
     }
+    // Thin fragments have no interior. Avoid turning them into spikes.
+    if (!radius) {
+      levels.push(null);
+      continue;
+    }
+    histogram.fill(0);
+    for (let k = 0; k < count; k++) histogram[Math.round(input[queue[k]] * bins)]++;
     function percentile(fraction) {
       let remaining = Math.ceil(count * fraction);
-      for (let j = 0; j < 256; j++) if ((remaining -= histogram[j]) <= 0) return j / 255;
+      for (let j = 0; j <= bins; j++) if ((remaining -= histogram[j]) <= 0) return j / bins;
       return 1;
     }
     // A few mismatched pixels must not determine a whole object's depth range.
     const low = percentile(0.01),
       high = percentile(0.99);
     const level = (low + high) / 2;
-    // Thin stray fragments along an antialiased edge have no interior.
-    // Do not turn those fragments into isolated full-height spikes.
-    if (!radius) {
-      levels.push(null);
-      continue;
-    }
     levels.push(level);
     if (count >= 4) {
       lowest = Math.min(lowest, level);
@@ -154,8 +179,15 @@ export function remapObjects(input, colors, w, h, profile, stagger) {
       const i = queue[k];
       if (distances[i] === 0 && Math.abs(radial(i) - 1) * Math.min(rx, ry) > 2) ellipse = false;
     }
+    const curved = profile > 0 && !ellipse && !tube;
+    const peak = curved ? roundProfile(queue, count, distances, w, radius, heights) : 1;
     for (let k = 0; k < count; k++) {
       const i = queue[k];
+      const local = high > low ? clamp((input[i] - low) / (high - low)) : input[i];
+      if (!profile) {
+        heights[i] = local;
+        continue;
+      }
       let t = ellipse ? clamp(1 - radial(i)) : distances[i] / radius;
       if (tube) {
         const offset = dx > dy ? Math.floor(i / w) - minY : (i % w) - minX;
@@ -164,8 +196,7 @@ export function remapObjects(input, colors, w, h, profile, stagger) {
       }
       // t = 0 on the rim, 1 on the ridge. An elliptical section has
       // vertical tangent at the rim and horizontal tangent at the crest.
-      const arc = Math.sqrt(t * (2 - t));
-      const local = high - low > 2 / 255 ? clamp((input[i] - low) / (high - low)) : arc;
+      const arc = Math.sqrt(curved ? heights[i] / peak : t * (2 - t));
       heights[i] = local + profile * (arc - local);
     }
   }

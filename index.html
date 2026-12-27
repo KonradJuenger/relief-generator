@@ -2,7 +2,7 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ws://127.0.0.1:* ws://localhost:*;"
@@ -37,9 +37,31 @@
         </header>
         <div class="stage" id="stage">
           <div class="viewport" id="viewport" aria-label="Interactive 3D model"></div>
-          <div id="image-stage" hidden><img alt="" id="map-preview" /></div>
+          <div id="image-stage" hidden>
+            <img alt="" id="map-preview" />
+            <canvas id="mask-editor" hidden aria-label="Edit object boundaries"></canvas>
+            <button
+              id="expand-mask"
+              hidden
+              class="floating icon"
+              aria-label="Expand mask"
+              title="Expand mask"
+              aria-pressed="false"
+            >
+              <i data-lucide="scan"></i>
+            </button>
+            <div class="mask-tools floating" hidden id="mask-tools">
+              <div>
+                <button id="join" aria-pressed="true">Merge</button>
+                <button id="split" aria-pressed="false">Split</button>
+                <button id="undo" disabled>Undo</button>
+              </div>
+              <p id="mask-hint" role="status"></p>
+            </div>
+          </div>
           <nav class="tabs floating" aria-label="Preview mode">
             <button data-tab="model" aria-pressed="true"><i data-lucide="box"></i>3D model</button>
+            <button data-tab="print" aria-pressed="false">Print</button>
             <button data-tab="depth" aria-pressed="false">Depth</button>
             <button data-tab="object" aria-pressed="false" hidden>Mask</button>
             <button data-tab="normal" aria-pressed="false">Normal</button>
@@ -57,6 +79,54 @@
             <button class="icon" id="fit" title="Fit model" aria-label="Fit model">
               <i data-lucide="scan"></i>
             </button>
+          </div>
+        </div>
+        <div id="print-controls" hidden>
+          <div class="print-fields">
+            <label
+              >Layer height<span class="number"
+                ><input
+                  type="number"
+                  id="layer-height"
+                  inputmode="decimal"
+                  min="0.05"
+                  max="0.4"
+                  step="0.01"
+                  value="0.15"
+                  required
+                /><em>mm</em></span
+              ></label
+            >
+            <label
+              >Walls<span class="number"
+                ><input
+                  type="number"
+                  id="wall-count"
+                  inputmode="numeric"
+                  min="1"
+                  max="8"
+                  value="3"
+                  required /></span
+            ></label>
+            <label
+              >Linear infill<span class="number"
+                ><input
+                  type="number"
+                  id="infill"
+                  inputmode="numeric"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="20"
+                  required
+                /><em>%</em></span
+              ></label
+            >
+          </div>
+          <div class="layer-control">
+            <label for="layer">Layer</label>
+            <input id="layer" type="range" min="1" max="1" value="1" disabled />
+            <output id="layer-value" for="layer"></output>
           </div>
         </div>
         <footer class="metrics" aria-label="Export dimensions, triangle count, and file size">
@@ -101,7 +171,7 @@
               </button>
             </div>
 
-            <input type="file" id="file-depth" accept="image/png,image/jpeg,image/webp" hidden /><input
+            <input type="file" id="file-depth" accept="image/*" hidden /><input
               type="file"
               id="file-normal"
               accept="image/png,image/jpeg,image/webp"
@@ -136,7 +206,7 @@
                 <label for="profile">Curvature from mask</label
                 ><output id="profile-value" for="profile"></output>
               </div>
-              <input type="range" id="profile" min="0" max="100" step="1" value="80" />
+              <input type="range" id="profile" min="0" max="100" step="1" value="0" />
               <div class="ends"><span>Local depth</span><span>Elliptical profile</span></div>
               <div class="blend">
                 <label for="stagger">Depth spacing</label
@@ -157,6 +227,7 @@
                   ><input
                     id="width"
                     type="number"
+                    inputmode="decimal"
                     min="1"
                     max="2000"
                     step="any"
@@ -179,6 +250,7 @@
                   ><input
                     id="height"
                     type="number"
+                    inputmode="decimal"
                     min="1"
                     max="2000"
                     step="any"
@@ -194,6 +266,7 @@
                   ><input
                     id="depth"
                     type="number"
+                    inputmode="decimal"
                     min="0.1"
                     max="500"
                     step="any"
@@ -214,12 +287,17 @@
                 id="z-range"
               />
               <p class="hint" id="z-hint"></p>
+              <div class="blend">
+                <label for="smoothing">Smoothing</label>
+                <output id="smoothing-value" for="smoothing">0%</output>
+              </div>
+              <input type="range" id="smoothing" min="0" max="100" step="1" value="0" />
             </div>
-            <div class="polarity-label">Impression in clay</div>
-            <div class="polarity" role="group" aria-label="Relief polarity">
-              <button id="positive" aria-pressed="true"><i data-lucide="mountain"></i>Recessed</button
+            <div class="polarity-label">Stamp</div>
+            <div class="polarity" role="group" aria-label="Stamp">
+              <button id="positive" aria-pressed="true"><i data-lucide="mountain"></i>Positive</button
               ><button id="negative" aria-pressed="false">
-                <i data-lucide="flip-vertical-2"></i>Raised
+                <i data-lucide="flip-vertical-2"></i>Negative
               </button>
             </div>
             <label class="mirror"
@@ -261,6 +339,7 @@
                     ><input
                       id="normalDepth"
                       type="number"
+                      inputmode="decimal"
                       min="0.1"
                       max="500"
                       step="any"
@@ -275,6 +354,7 @@
                   ><input
                     id="base"
                     type="number"
+                    inputmode="decimal"
                     min="0.1"
                     max="500"
                     step="any"
@@ -317,14 +397,24 @@
       <h3>Two images for separate objects</h3>
       <p>
         Tap one of the three styles to copy its English prompt and send it to Gemini with your photo.
-        Then use the mask prompt with both the photo and the finished depth map. Each touching object
-        needs a different solid color on a black background. Check alignment in the Mask tab.
+        Then use the mask prompt with both the photo and the finished depth map. Each whole object needs
+        its own solid color on a black background. Check alignment in the Mask tab.
       </p>
       <h3>Curvature from mask</h3>
       <p>
         At 0% each object uses its own dark-to-light range. At 100% its outline determines the
         curvature, even on a flat depth map. A partly hidden object may look too narrow. Reduce this
         setting to preserve details such as facial features.
+      </p>
+      <h3>Smoothing</h3>
+      <p>
+        Reduce JPEG noise and visible height steps before stretching the depth range. The filter
+        preserves strong depth edges and keeps separate mask regions apart.
+      </p>
+      <h3>Edit object boundaries</h3>
+      <p>
+        In Mask, tap two adjacent regions to merge them or draw across a single object to split it. The
+        colors show detected regions. Changes affect the model and leave the source file untouched.
       </p>
       <h3>Depth spacing</h3>
       <p>
@@ -337,10 +427,16 @@
         Omit the mask for direct depth scaling. A normal map can add detail. All maps need the same
         framing.
       </p>
+      <h3>Print preview</h3>
+      <p>
+        Drag Layer to inspect the walls and alternating linear infill. The preview assumes 0.4 mm lines
+        and three solid layers at the top and bottom. It estimates the print from the preview mesh.
+        Print settings only affect this view. Set them in your slicer before printing.
+      </p>
       <h3>Stamp and impression</h3>
       <p>
-        Recessed makes a positive stamp. Raised makes a negative stamp. Mirroring keeps the impression
-        facing the same way as the photo.
+        A positive stamp leaves a recessed impression. A negative stamp leaves a raised impression.
+        Mirroring keeps the impression facing the same way as the photo.
       </p>
       <p>
         Drag to rotate, right-drag to pan and scroll or pinch to zoom. Resolution sets the number of

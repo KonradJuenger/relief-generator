@@ -6,7 +6,7 @@ The editor turns a depth map into a solid binary STL for a clay stamp. It opens 
 
 ## Download
 
-On iPad or desktop, [open the editor in your browser](https://konradjuenger.github.io/relief-generator/). Images and STL generation stay on your device. In iPad Safari, choose **Share → Add to Home Screen** for quick access.
+On iPad or desktop, [open the editor in your browser](https://konradjuenger.github.io/relief-generator/). Images and STL generation stay on your device. In iPad Safari, choose **Share → Add to Home Screen** for quick access. In portrait, the preview stays above two columns of settings. In landscape, scroll the settings beside the preview. Drag to orbit and pinch to zoom. In **Mask**, tap the upper-right expand button to fit the subject to the screen. Use a finger or Pencil to correct boundaries.
 
 Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) or Intel (x64) from [GitHub Releases](https://github.com/KonradJuenger/relief-generator/releases/latest). These builds have no publisher certificate or Apple notarization. Development builds are available as artifacts in [GitHub Actions](https://github.com/KonradJuenger/relief-generator/actions/workflows/desktop.yml).
 
@@ -16,8 +16,8 @@ Die Oberfläche startet auf Deutsch. Oben kannst du zu Englisch wechseln. Die Pr
 
 1. Tippe auf **Wie Foto** für die ganze Szene, **Pro Objekt** für runde Einzelformen oder **Freigestellt** für ein Motiv mit vereinfachten Konturen. Jede Taste kopiert ihren englischen Prompt direkt. Sende den Prompt mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**.
 2. Wähle **Maskenprompt kopieren**. Schicke Gemini das Originalfoto und die fertige Tiefenkarte mit diesem Prompt. Lade die Farbmaske als **Objektmaske (Clownpass)**. Du kannst jedes Bildformat verwenden, das dein Browser oder die Desktop-App lesen kann. Prüfe, ob die Konturen unter **Tiefe** und **Maske** übereinstimmen.
-3. Stelle **Wölbung aus Maske** bei runden Gegenständen zuerst auf 80–100 %. Für Gesichter oder feine Details hilft ein niedriger Wert. Bei **Tiefenstaffelung** liegen mit 0 % alle Objekte auf derselben Ebene. Erhöhe den Wert, um hellere Objekte anzuheben.
-4. Lege die Maße und die **Reliefhöhe** fest. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
+3. Unter **Maske** kannst du mit **Trennen** quer durch eine Fläche zeichnen oder mit **Verbinden** zwei angrenzende Bereiche antippen. Die Farben zeigen die erkannten Bereiche. Bei 0 % **Wölbung aus Maske** bestimmt die Tiefenkarte die Form. Erhöhe den Wert für rundere Formen. Die **Tiefenstaffelung** hebt hellere Objekte an.
+4. Lege die Maße und die **Reliefhöhe** fest. **Glättung** reduziert Rauschen und sichtbare Höhenstufen. Ein **positiver Stempel** hinterlässt ein vertieftes Motiv, ein **negativer** ein erhabenes. Prüfe das Modell und wähle **STL exportieren**.
 
 Unter **Beispiele → Zylinder und Kugel** kannst du 6 mm mit 2 mm vergleichen. Die beiden Objekte haben unterschiedliche Grauwerte in der Eingabekarte. Die Maske trennt sie, sodass beide denselben Höhenbereich nutzen.
 
@@ -52,7 +52,11 @@ Model broad, continuous volumes. Keep meaningful detail inside each visible part
 ### Gemini · Objektmaske
 
 ```text
-Image 1 is my original photo. Image 2 is my accepted depth map. Return one opaque RGB object-ID PNG with the exact canvas, crop, orientation and pixel alignment of Image 2. Use solid pure black (#000000) for the background. Separate individual objects even when they are the same kind or at the same depth. Touching objects must have different colors. Reuse colors only for objects that do not touch. Choose from #FF0000, #00FF00, #0000FF, #FFFF00, #FF00FF, #00FFFF or #FFFFFF. Give each overlapping tube its own color and keep the container separate. Keep a face and its features together. Give an overlapping foreground hand a separate color when it forms a distinct depth layer. Keep each occlusion boundary where it is. Use flat fills with hard edges, no gradients, text, shadows, transparency or outlines. Return only the map.
+Image 1 is my original photo. Image 2 is my accepted depth map. Return only one opaque RGB object-ID mask aligned exactly to Image 2. Keep the same pixel dimensions, crop, orientation, silhouettes and occlusion boundaries. Use Image 1 to decide which parts belong together.
+
+First identify the WHOLE physical objects. Give every individual object its own unique flat RGB color. Invent as many distinct colors as needed across the full RGB range. Never reuse a color for another object, even for identical items or distant objects. Choose strongly contrasting colors on opposite sides of every shared edge. Colors must meet exactly at the boundary, with no gaps or dividing lines. Reserve pure black (#000000) for the background.
+
+Keep all visible pieces of one object the same color, even across occlusions. Do not separate features, materials, patterns, seams or highlights. For example, each sausage has its own color including its tips and knots. The bowl and its rim are one object. Keep a person together including eyes, nose, lips, hair and clothing. Before returning the mask, check every contact between objects for accidental joins and each whole object for accidental subdivisions. Use crisp solid fills without outlines, shadows, gradients, antialiasing, labels or transparency. Prefer lossless PNG.
 ```
 
 ## Make a relief
@@ -63,9 +67,9 @@ Select **EN** for English controls. All prompts are in English. The three button
 
 Try **Examples → Crossed cylinders** at 20 mm and 2 mm. The [16-bit depth PNG](src/assets/cylinders.png) comes from orthographic ray intersections with four tilted cylinders. Regenerate it with `node scripts/cylinders.mjs`.
 
-1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. PNG, JPEG and WebP are supported. Greyscale 16-bit PNG preserves depth precision.
+1. Click or drop an image into **Depth map** or **Normal map**. The first import replaces the example. Depth maps accept any image format the browser or desktop app can decode. Greyscale 16-bit PNG preserves depth precision.
 2. Set the footprint in millimetres. The first image supplies the aspect ratio. Unlock the chain to change width and height independently. **Match image ratio** restores the proportions of the depth image, or the normal image when used alone, keeps the current longest side and links the dimensions again. Set the height range of each loaded map in millimetres. **Base thickness** adds solid material beneath the lowest possible point.
-3. Choose **Recessed** for a positive tool or **Raised** for a negative tool. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
+3. Choose **Positive** or **Negative** under **Stamp**. With both maps loaded, adjust **Normal blend** while inspecting the 3D model.
 4. The mesh defaults to 1024 samples along the longest edge. The resolution selector above Export supports up to 2048. A 2048 × 2048 binary STL is about 420 MB. The shorter edge follows the physical aspect ratio. Check the export bounds, triangle count and file size below the preview. The interactive view uses a lighter mesh at high resolutions.
 5. Select **Export STL**. The model includes side walls and a flat underside. STL stores coordinates without unit metadata, so select millimetres in your slicer or CAD importer.
 
@@ -75,18 +79,22 @@ Drag the model to orbit, right-drag to pan and scroll to zoom. The camera menu o
 
 | Desired result in clay | Stamp settings |
 | --- | --- |
-| A recessed portrait or figure | **Recessed** (positive tool) makes the subject stand proud of the tool and press into the clay. |
-| A raised portrait or figure | **Raised** (negative tool) cuts the subject into the tool and lets the surrounding face press the clay down. |
+| A recessed portrait or figure | **Positive** makes the subject stand proud of the tool and press into the clay. |
+| A raised portrait or figure | **Negative** cuts the subject into the tool and lets the surrounding face press the clay down. |
 | A face or lettering in the source orientation | Keep **Mirror for stamping** on. The tool reverses left to right and the transfer reverses it again. |
 
 The 3D preview shows the printable tool. The Depth and Normal tabs show the original images. Press a small test in your own clay to judge the relief depth and how well the finest features release.
 
 ## Shaping objects independently
 
-Use **Copy mask prompt** with the original photo and accepted depth map. The object mask (clown pass) can be any image format your browser or desktop app can decode, including JPEG, WebP and PNG. Lossless formats preserve color boundaries best. Use black for the background and one of seven solid palette colors per object. Touching objects need different colors. Disconnected regions of the same color are processed independently.
+Use **Copy mask prompt** with the original photo and accepted depth map. The object mask (clown pass) can be any image format your browser or desktop app can decode, including JPEG, WebP and PNG. Lossless formats preserve color boundaries best. Give every whole object a distinct flat RGB color on black. Keep features of one object together. Disconnected areas are processed independently, even if they share a fill. JPEG compression can merge similar colors or obscure thin parts.
 
-- **Curvature from mask** blends the locally rescaled greys with an elliptical profile. At 0% each region spans its own 1st to 99th percentile range. At 100% its outline controls the shape. A region with almost no grey variation uses the mask profile as a fallback. Very thin fragments with no interior are ignored.
-- For a round section at normalized distance `r` from its center, height is proportional to `sqrt(1 - r²)`. This yields a steep rim and a horizontal crest. The editor fits near-elliptical masks and uses the short axis for horizontal and vertical rectangular tubes. For irregular outlines it estimates the section using distance from the visible edge. Occlusion can make objects appear narrower or create grooves.
+In **Mask**, detected regions are recolored over the depth image. If two objects share a continuous fill, choose **Split** and draw across that region from edge to edge. To reunite features, choose **Merge** and tap two adjacent regions. **Undo** reverses recent edits. Edits apply to the model and STL in this session and leave your file unchanged.
+
+- **Smoothing** beneath relief height starts at 0%. Increase gradually to reduce JPEG noise and visible terraces. The filter works on floating-point depth before local expansion, stops at strong depth jumps and never averages across object IDs. It cannot restore information already lost to compression.
+
+- **Curvature from mask** blends the locally rescaled greys with an elliptical profile. At 0% each region spans its own 1st to 99th percentile range. At 100% its outline controls the shape. The default is 0%. A constant region retains its original grey level at 0%. Very thin fragments with no interior are ignored.
+- For a round section at normalized distance `r` from its center, height is proportional to `sqrt(1 - r²)`. This yields a steep rim and a horizontal crest. The editor fits near-elliptical masks and uses the short axis for horizontal and vertical rectangular tubes. For irregular outlines it smooths the squared profile inside the outline while pinning the rim to zero. Occlusion can make objects appear narrower or create grooves.
 - **Depth spacing** starts at 0% on one common plane. Higher values reserve part of the available relief for lifting brighter regions according to the midpoint of their original grey range. Differences below 15% of the full grey scale produce proportionally smaller shifts. The mask itself gives no front-to-back ordering.
 
 Try **Examples → Cylinder and sphere** with [depth](src/assets/profiles-depth.png) and [mask](src/assets/profiles-mask.png). Regenerate both with `node scripts/profiles.mjs`. Remove the mask for direct depth scaling.
@@ -94,6 +102,14 @@ Try **Examples → Cylinder and sphere** with [depth](src/assets/profiles-depth.
 ### Optional normals
 
 Depth map height scales black through white into millimetres. The editor smooths the normal vectors, integrates their slopes independently, and scales their reconstructed heights to Normal height. Normal blend interpolates point by point. With 5 mm and 4 mm maps at 50%, coincident peaks reach 4.5 mm above the base. Peaks in different locations give a lower combined maximum. A single map always uses its own height setting. Base thickness and normal format are under Advanced settings.
+
+## Print preview
+
+![Cylinder and sphere with 0.15 mm layers](docs/print.png)
+
+Open **Print** (**Druck**) to see the stamp built up in layers. Start with **0.15 mm** layer height, **3** walls and **20%** linear infill. Drag **Layer** (**Schicht**) down to inspect the walls and the interior, then back up to see the finished surface. Increasing the layer height makes the steps on shallow slopes more pronounced.
+
+The preview samples the displayed mesh at the middle of each layer and draws rounded 0.4 mm lines with three solid floor and roof layers. Straight infill alternates by 90° per layer. Fine details below the line width can disappear. The preview targets small stamps up to 200 mm and 500 layers, with a limit of 125,000 line segments. Printer settings, flow, support and nozzle behavior can change the result. The STL keeps the full selected mesh resolution. Enter your print settings in your slicer.
 
 ## Nano Banana prompts for a clay stamp
 

@@ -1,5 +1,7 @@
 import './style.css';
 import { setupLanguage, t } from './language.js';
+import { printControls } from './print-controls.js';
+import { maskEditor } from './mask-editor.js';
 import profileDepth from './assets/profiles-depth.png';
 import profileMask from './assets/profiles-mask.png';
 import cylinderDepth from './assets/cylinders.png';
@@ -65,7 +67,8 @@ const defaults = {
   base: 3,
   resolution: 1024,
   mix: 0.5,
-  profile: 0.8,
+  profile: 0,
+  smoothing: 0,
   stagger: 0,
   negative: false,
   mirror: true,
@@ -99,16 +102,24 @@ function status(message, state = 'ready') {
 function buttons() {
   $('export').disabled = Boolean(!mesh || pending || exporting || loading || !valid() || !hasMaps());
 }
+const showPrint = printControls(viewer);
 function displayTab(next = tab) {
-  tab = next === 'model' || maps[next] ? next : 'model';
+  tab = next === 'model' || (next === 'print' && viewer && hasMaps()) || maps[next] ? next : 'model';
   all('[data-tab]').forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
+    if (button.dataset.tab === 'print') {
+      button.hidden = !viewer;
+      button.disabled = !hasMaps();
+      return;
+    }
     button.disabled = button.dataset.tab !== 'model' && !maps[button.dataset.tab];
     button.hidden = ['normal', 'object'].includes(button.dataset.tab) && !maps[button.dataset.tab];
   });
-  const model = tab === 'model';
+  const model = tab === 'model' || tab === 'print';
   $('viewport').hidden = !model;
   $('image-stage').hidden = model;
+  $('map-preview').hidden = tab === 'object';
+  showMask(tab === 'object', maps.object, matchingObjects() ? maps.depth : null);
   if (!model) {
     $('map-preview').src = maps[tab].preview;
     $('map-preview').alt = t(tab === 'depth' ? 'Depth' : tab === 'object' ? 'Mask' : 'Normal map');
@@ -122,6 +133,7 @@ function displayTab(next = tab) {
       : '';
   $('stage-message').textContent = t(notice);
   $('stage-message').hidden = !notice;
+  showPrint(tab === 'print', mesh);
 }
 function aspectMismatch(a, b) {
   return (
@@ -131,6 +143,14 @@ function aspectMismatch(a, b) {
   );
 }
 const matchingObjects = () => maps.depth && maps.object && !aspectMismatch(maps.depth, maps.object);
+const showMask = maskEditor(() => {
+  mapsChanged = true;
+  compute();
+});
+function syncPercent(id) {
+  $(id).style.setProperty('--progress', (100 * $(id).valueAsNumber) / Number($(id).max) + '%');
+  $(id + '-value').value = $(id).value + '%';
+}
 function refresh() {
   for (const kind of kinds) {
     const row = document.querySelector('[data-kind="' + kind + '"]'),
@@ -177,15 +197,13 @@ function refresh() {
   $('mirror').checked = settings.mirror;
   const influence = maps.depth ? (maps.normal ? settings.mix : 0) : maps.normal ? 1 : 0;
   $('mix').value = Math.round(influence * 100);
-  $('mix').style.setProperty('--progress', $('mix').value + '%');
-  $('mix-value').value = $('mix').value + '%';
+  syncPercent('mix');
   const paired = Boolean(maps.depth && maps.normal);
   $('advanced-active').hidden = !maps.normal;
   $('object-controls').hidden = !matchingObjects();
-  for (const id of ['profile', 'stagger']) {
+  for (const id of ['profile', 'stagger', 'smoothing']) {
     $(id).value = Math.round(settings[id] * 100);
-    $(id).style.setProperty('--progress', (100 * $(id).valueAsNumber) / Number($(id).max) + '%');
-    $(id + '-value').value = $(id).value + '%';
+    syncPercent(id);
   }
   $('normal-blend-label').textContent = t(matchingObjects() ? 'Normal detail' : 'Normal blend');
   $('mix').hidden = !paired;
@@ -206,7 +224,11 @@ function refresh() {
   displayTab();
   buttons();
 }
+// During a long rebuild keep only the latest settings from a slider drag.
+let building = false,
+  queued = false;
 function compute() {
+  queued = false;
   revision++;
   clearTimeout(timer);
   pending = hasMaps() && valid();
@@ -224,19 +246,26 @@ function compute() {
     return;
   }
   status('Building relief…', 'busy');
-  timer = setTimeout(() => {
-    const payload = { id: revision, settings: { ...settings } };
-    if (mapsChanged) {
-      payload.maps = Object.fromEntries(
-        kinds.map((kind) => {
-          const m = kind === 'object' && !matchingObjects() ? null : maps[kind];
-          return [kind, m && { data: m.data, width: m.width, height: m.height, channels: m.channels }];
-        }),
-      );
-      mapsChanged = false;
-    }
-    worker.postMessage(payload);
-  }, 60);
+  timer = setTimeout(buildLatest, 60);
+}
+function buildLatest() {
+  if (building) {
+    queued = true;
+    return;
+  }
+  building = true;
+  queued = false;
+  const payload = { id: revision, settings: { ...settings } };
+  if (mapsChanged) {
+    payload.maps = Object.fromEntries(
+      kinds.map((kind) => {
+        const m = kind === 'object' && !matchingObjects() ? null : maps[kind];
+        return [kind, m && { data: m.data, width: m.width, height: m.height, channels: m.channels }];
+      }),
+    );
+    mapsChanged = false;
+  }
+  worker.postMessage(payload);
 }
 worker.onmessage = async ({ data }) => {
   if (data.type === 'export') {
@@ -250,8 +279,10 @@ worker.onmessage = async ({ data }) => {
           url = URL.createObjectURL(new Blob([data.buffer], { type: 'model/stl' }));
         link.href = url;
         link.download = name + '.stl';
+        document.body.append(link);
         link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
         status('STL exported');
       }
     } catch (error) {
@@ -263,10 +294,18 @@ worker.onmessage = async ({ data }) => {
     }
     return;
   }
-  if (data.id !== undefined && data.id !== revision) return;
+  if (data.id !== undefined) {
+    building = false;
+    if (queued) buildLatest();
+    if (data.id !== revision) return;
+  }
   pending = false;
   if (data.type === 'error') {
-    if (data.id !== undefined) mesh = null;
+    if (data.id !== undefined) {
+      mesh = null;
+      viewer?.clear();
+      showPrint(tab === 'print', null);
+    }
     exporting = false;
     status(data.message, 'error');
     buttons();
@@ -274,6 +313,7 @@ worker.onmessage = async ({ data }) => {
   }
   mesh = data.mesh;
   viewer?.setMesh(mesh);
+  showPrint(tab === 'print', mesh);
   metrics = { triangles: data.triangles, peak: data.peak };
   showMetrics();
   const mismatch = aspectMismatch(maps.depth, maps.normal);
@@ -398,8 +438,7 @@ async function loadExample(kind = 'profiles') {
     example = kind;
     mapsChanged = true;
     Object.assign(settings, defaults);
-    if (profiles)
-      Object.assign(settings, { width: 42, height: 18, depth: 2, mirror: false, profile: 1 });
+    if (profiles) Object.assign(settings, { width: 42, height: 18, depth: 2, mirror: false });
     if (cylinders) Object.assign(settings, { depth: 2, mirror: false });
     for (const id of numeric) $(id).value = settings[id];
     setDimensions(depth);
@@ -467,10 +506,10 @@ for (const id of numeric)
     }
     compute();
   };
-for (const id of ['profile', 'stagger'])
+for (const id of ['profile', 'stagger', 'smoothing'])
   $(id).oninput = () => {
     settings[id] = $(id).valueAsNumber / 100;
-    refresh();
+    syncPercent(id);
     compute();
   };
 const promptHint = 'Tap a style to copy its English prompt. Send it to Gemini with your photo.';
@@ -514,7 +553,7 @@ for (const button of all('[data-prompt]')) {
 }
 $('mix').oninput = () => {
   settings.mix = Number($('mix').value) / 100;
-  refresh();
+  syncPercent('mix');
   compute();
 };
 $('convention').onchange = () => {

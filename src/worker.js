@@ -27,6 +27,7 @@ function previewFor(mesh, settings) {
     {
       ...settings,
       depth: range,
+      smoothing: 0,
       resolution: 384,
       negative: false,
       mirror: false,
