@@ -111,7 +111,6 @@ const de = {
   Copied: 'Kopiert',
   'Copy the selected prompt, then open Gemini.': 'Markierten Prompt kopieren und Gemini öffnen.',
   'Preparing STL…': 'STL wird erstellt…',
-  'Use a flat-color object map saved as PNG.': 'Verwende eine PNG-Maske mit Vollfarben.',
   'Use an image under 40 megapixels.': 'Das Bild muss kleiner als 40 Megapixel sein.',
   'Choose an RGB tangent-space normal map.': 'Wähle eine RGB-Normalenkarte im Tangentenraum.',
   'Invalid mesh dimensions.': 'Ungültige Modellmaße.',
@@ -131,8 +130,8 @@ const de = {
   'Cylinder and sphere': 'Zylinder und Kugel',
   Mask: 'Maske',
   '2. Separate objects': '2. Objekte trennen',
-  'Send the photo and depth map with the mask prompt. Load the colored PNG here.':
-    'Schicke Gemini Foto und Tiefenkarte mit dem Maskenprompt. Lade hier die farbige PNG.',
+  'Send the photo and depth map with the mask prompt. Load the color mask here.':
+    'Schicke Gemini Foto und Tiefenkarte mit dem Maskenprompt. Lade hier die Farbmaske.',
   'Curvature from mask': 'Wölbung aus Maske',
   'Local depth': 'Lokale Tiefe',
   'Elliptical profile': 'Ellipsenprofil',

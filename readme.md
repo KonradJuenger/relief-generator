@@ -15,7 +15,7 @@ Get the Windows x64 installer or the macOS disk image for Apple Silicon (arm64) 
 Die Oberfläche startet auf Deutsch. Oben kannst du zu Englisch wechseln. Die Prompts für Gemini bleiben in beiden Sprachen auf Englisch.
 
 1. Tippe auf **Wie Foto** für die ganze Szene, **Pro Objekt** für runde Einzelformen oder **Freigestellt** für ein Motiv mit vereinfachten Konturen. Jede Taste kopiert ihren englischen Prompt direkt. Sende den Prompt mit dem Foto an Gemini. Lade das Graustufenbild über **Tiefenkarte laden**.
-2. Wähle **Maskenprompt kopieren**. Schicke Gemini das Originalfoto und die fertige Tiefenkarte mit diesem Prompt. Lade die farbige PNG als **Objektmaske (Clownpass)**. Prüfe, ob die Konturen unter **Tiefe** und **Maske** übereinstimmen.
+2. Wähle **Maskenprompt kopieren**. Schicke Gemini das Originalfoto und die fertige Tiefenkarte mit diesem Prompt. Lade die Farbmaske als **Objektmaske (Clownpass)**. Du kannst jedes Bildformat verwenden, das dein Browser oder die Desktop-App lesen kann. Prüfe, ob die Konturen unter **Tiefe** und **Maske** übereinstimmen.
 3. Stelle **Wölbung aus Maske** bei runden Gegenständen zuerst auf 80–100 %. Für Gesichter oder feine Details hilft ein niedriger Wert. Bei **Tiefenstaffelung** liegen mit 0 % alle Objekte auf derselben Ebene. Erhöhe den Wert, um hellere Objekte anzuheben.
 4. Lege die Maße und die **Reliefhöhe** fest. Wähle unter **Abdruck im Ton**, ob das Motiv im Ton vertieft oder erhaben erscheinen soll. Prüfe das Modell und wähle **STL exportieren**.
 
@@ -83,7 +83,7 @@ The 3D preview shows the printable tool. The Depth and Normal tabs show the orig
 
 ## Shaping objects independently
 
-Use **Copy mask prompt** with the original photo and accepted depth PNG. The object mask (clown pass) uses black for the background and one of seven solid palette colors per object. Touching objects need different colors. Disconnected regions of the same color are processed independently.
+Use **Copy mask prompt** with the original photo and accepted depth map. The object mask (clown pass) can be any image format your browser or desktop app can decode, including JPEG, WebP and PNG. Lossless formats preserve color boundaries best. Use black for the background and one of seven solid palette colors per object. Touching objects need different colors. Disconnected regions of the same color are processed independently.
 
 - **Curvature from mask** blends the locally rescaled greys with an elliptical profile. At 0% each region spans its own 1st to 99th percentile range. At 100% its outline controls the shape. A region with almost no grey variation uses the mask profile as a fallback. Very thin fragments with no interior are ignored.
 - For a round section at normalized distance `r` from its center, height is proportional to `sqrt(1 - r²)`. This yields a steep rim and a horizontal crest. The editor fits near-elliptical masks and uses the short axis for horizontal and vertical rectangular tubes. For irregular outlines it estimates the section using distance from the visible edge. Occlusion can make objects appear narrower or create grooves.

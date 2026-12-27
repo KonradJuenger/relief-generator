@@ -1,11 +1,13 @@
 import { decode, hasPngSignature, convertIndexedToRgb } from 'fast-png';
 import { sample } from './relief.js';
 
-function bitmapCanvas(bitmap, width, height) {
+function bitmapCanvas(bitmap, width, height, kind) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  // Blending adjacent mask colors can create a third, spurious object.
+  ctx.imageSmoothingEnabled = kind !== 'object';
   ctx.drawImage(bitmap, 0, 0, width, height);
   return { canvas, ctx };
 }
@@ -13,7 +15,6 @@ function bitmapCanvas(bitmap, width, height) {
 export async function decodeMap(blob, name, kind) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const png = hasPngSignature(bytes);
-  if (kind === 'object' && !png) throw new Error('Use a flat-color object map saved as PNG.');
   if (png) {
     const header = new DataView(bytes.buffer);
     if (header.getUint32(16) * header.getUint32(20) > 40000000)
@@ -26,7 +27,7 @@ export async function decodeMap(blob, name, kind) {
     const scale = Math.min(1, 2048 / Math.max(sourceWidth, sourceHeight));
     const width = Math.max(1, Math.round(sourceWidth * scale)),
       height = Math.max(1, Math.round(sourceHeight * scale));
-    const { canvas, ctx } = bitmapCanvas(bitmap, width, height);
+    const { canvas, ctx } = bitmapCanvas(bitmap, width, height, kind);
     let pixels, channels, max, iw, ih;
     if (png) {
       const decoded = decode(bytes);
